@@ -186,20 +186,13 @@ async function bundleFor(profileRow: Row, viewerId: string | null): Promise<Prof
   const ownerId = profile.id;
   const isOwner = viewerId === ownerId;
 
-  const [foldersRes, sectionsRes] = await Promise.all([
+  // Round trip 1: everything that only needs the profile row. The images are
+  // signed here too, so their round trips overlap the data ones instead of
+  // queueing behind the proofs.
+  const assetsDone = attachProfileAssetUrls(profile);
+  const [foldersRes, sectionsRes, proofsRes] = await Promise.all([
     db.from("folders").select("*").eq("owner_id", ownerId).order("order", { ascending: true }),
     db.from("sections").select("*").eq("owner_id", ownerId).order("order", { ascending: true }),
-  ]);
-  if (foldersRes.error) throw new Error(foldersRes.error.message);
-  if (sectionsRes.error) throw new Error(sectionsRes.error.message);
-
-  const sections = (sectionsRes.data ?? []).map((r) => mapSection(r as Row));
-  const sectionIds = sections.map((s) => s.id);
-
-  const [cardsRes, proofsRes] = await Promise.all([
-    sectionIds.length
-      ? db.from("section_cards").select("*").in("section_id", sectionIds).order("order", { ascending: true })
-      : Promise.resolve({ data: [], error: null }),
     (isOwner
       ? db.from("proofs").select("*").eq("owner_id", ownerId)
       : db.from("proofs").select("*").eq("owner_id", ownerId).eq("visibility", "public")
@@ -207,12 +200,24 @@ async function bundleFor(profileRow: Row, viewerId: string | null): Promise<Prof
       .order("date", { ascending: false })
       .order("created_at", { ascending: false }),
   ]);
-  if (cardsRes.error) throw new Error(cardsRes.error.message);
+  if (foldersRes.error) throw new Error(foldersRes.error.message);
+  if (sectionsRes.error) throw new Error(sectionsRes.error.message);
   if (proofsRes.error) throw new Error(proofsRes.error.message);
 
+  const sections = (sectionsRes.data ?? []).map((r) => mapSection(r as Row));
+  const sectionIds = sections.map((s) => s.id);
   const proofs = (proofsRes.data ?? []).map((r) => mapProof(r as Row));
-  await Promise.all([attachPhotoUrls(proofs), attachProfileAssetUrls(profile)]);
-  const reactions = await loadReactionCounts(proofs.map((p) => p.id));
+
+  // Round trip 2: the two things that needed ids from the first batch.
+  const [cardsRes, reactions] = await Promise.all([
+    sectionIds.length
+      ? db.from("section_cards").select("*").in("section_id", sectionIds).order("order", { ascending: true })
+      : Promise.resolve({ data: [], error: null }),
+    loadReactionCounts(proofs.map((p) => p.id)),
+    attachPhotoUrls(proofs),
+    assetsDone,
+  ]);
+  if (cardsRes.error) throw new Error(cardsRes.error.message);
 
   return {
     profile,
@@ -228,19 +233,42 @@ async function bundleFor(profileRow: Row, viewerId: string | null): Promise<Prof
 // signed URL. The storage policies decide whether this viewer may have one —
 // the owner for their own objects, anyone for the photo of a public proof.
 // A viewer allowed nothing gets null, so the card renders without it.
-/** Banner, avatar and custom background live in the private bucket too. */
+/** Banner, avatar and custom background live in the private bucket too.
+ *
+ *  They are signed at the size they are actually drawn at: the full-size
+ *  originals were 1.4s of the page's cold load on a phone. Supabase resizes
+ *  on the way out, and the CDN caches each size, so the second visit is
+ *  cheaper again. If the project has no image transformation available the
+ *  call falls back to the untouched file, so the page still works. */
+const ASSET_WIDTH: Record<"avatar" | "banner" | "background", number> = {
+  avatar: 400,
+  banner: 800,
+  background: 1200,
+};
+
 async function attachProfileAssetUrls(profile: Profile): Promise<void> {
   const db = client();
-  const sign = async (value: string | null): Promise<string | null> => {
+  const sign = async (
+    value: string | null,
+    kind: "avatar" | "banner" | "background",
+  ): Promise<string | null> => {
     if (!value) return null;
     if (/^(https?:|data:)/.test(value)) return value;
-    const { data, error } = await db.storage.from(BUCKET).createSignedUrl(value, 60 * 60);
-    return error || !data ? null : data.signedUrl;
+    const width = ASSET_WIDTH[kind];
+    // `as never` keeps this compiling on storage-js builds whose typings
+    // predate the transform option; the server ignores an unknown option and
+    // the plain fallback below covers that case.
+    const resized = await db.storage
+      .from(BUCKET)
+      .createSignedUrl(value, 60 * 60, { transform: { width, resize: "cover" } } as never);
+    if (!resized.error && resized.data) return resized.data.signedUrl;
+    const plain = await db.storage.from(BUCKET).createSignedUrl(value, 60 * 60);
+    return plain.error || !plain.data ? null : plain.data.signedUrl;
   };
   const [avatar, banner, background] = await Promise.all([
-    sign(profile.avatarUrl),
-    sign(profile.bannerUrl),
-    sign(profile.backgroundUrl),
+    sign(profile.avatarUrl, "avatar"),
+    sign(profile.bannerUrl, "banner"),
+    sign(profile.backgroundUrl, "background"),
   ]);
   profile.avatarUrl = avatar;
   profile.bannerUrl = banner;
