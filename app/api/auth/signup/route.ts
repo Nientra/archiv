@@ -1,12 +1,14 @@
 import { adminClient, clientKey, jsonError, tooManyAttempts } from "@/lib/server";
 
+export const maxDuration = 30;
+
 const USERNAME = /^[a-z0-9_]{3,20}$/;
 const MIN_PASSWORD = 8;
 
 /**
- * Create an account with a chosen username and password. The answer is the same
- * whether or not the address already exists, so this cannot be used to test
- * which emails have accounts.
+ * Create an account with a chosen username and password. Failures are named when
+ * the person can act on them (username taken, address already registered, weak
+ * password); anything else stays vague.
  */
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as {
@@ -35,16 +37,26 @@ export async function POST(req: Request) {
   const { data: taken } = await admin.from("profiles").select("id").ilike("username", username).maybeSingle();
   if (taken) return jsonError("That username is taken.", 409);
 
+  const started = Date.now();
   const { data: created, error } = await admin.auth.admin.createUser({
     email,
     password,
     email_confirm: false,
     user_metadata: { username },
   });
+  console.log("signup createUser", { ms: Date.now() - started, status: error?.status ?? "ok" });
 
   if (error || !created?.user) {
-    // Existing address, or a rejected password: say the same thing either way.
-    return Response.json({ ok: true, needsConfirmation: true });
+    const message = error?.message ?? "Could not create the account.";
+    // Say the real reason when it is something the person can act on.
+    if (/already|registered|exists/i.test(message)) {
+      return jsonError("That email already has an account. Sign in instead, or use the email link.", 409);
+    }
+    if (/password/i.test(message) && /weak|short|characters|length/i.test(message)) {
+      return jsonError("That password is too weak. Use at least 8 characters.", 400);
+    }
+    console.error("signup createUser failed", message);
+    return jsonError("We could not create the account just now. Try again in a moment.", 502);
   }
 
   // The handle_new_user trigger has already made a profile from the email local

@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Globe, Loader2, Lock, MapPin, Pencil, Plus, Share2, Sparkles, UserPlus } from "lucide-react";
+import { Check, Globe, Loader2, Lock, LogOut, MapPin, Pencil, Plus, Share2, Sparkles, UserPlus } from "lucide-react";
 import { initials, plural, todayIso } from "@/lib/format";
 import { compressPhoto } from "@/lib/image";
 import * as store from "@/lib/store";
+import { signOut } from "@/lib/supabase";
 import type { Folder, ProfileBundle, Proof, Section } from "@/lib/types";
 import { AddChip } from "./Badge";
 import { FolderCard, SectionCardView } from "./Cards";
@@ -37,7 +38,19 @@ export function ProfileView({
   const uploadInputs = useRef<Record<string, HTMLInputElement | null>>({});
   const [error, setError] = useState("");
   const [followBusy, setFollowBusy] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [following, setFollowing] = useState<boolean | null>(null);
+
+  async function leave(where: "/" | "/signin") {
+    setSigningOut(true);
+    try {
+      await signOut();
+    } catch {
+      // Clearing the browser session is what matters; go anyway.
+    }
+    window.location.href = where;
+  }
   const [note, setNote] = useState("");
 
   const verifiedCount = proofs.filter((p) => p.verification.status === "verified").length;
@@ -188,15 +201,49 @@ export function ProfileView({
             )}
           </div>
           {isOwner && (
-            <button
-              type="button"
-              onClick={() => setSheet({ kind: "profile" })}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border"
-              style={{ borderColor: "var(--line-2)", color: "var(--muted)" }}
-              aria-label="Edit profile"
-            >
-              <Pencil size={13} />
-            </button>
+            <div className="relative flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSheet({ kind: "profile" })}
+                className="flex h-8 w-8 items-center justify-center rounded-full border"
+                style={{ borderColor: "var(--line-2)", color: "var(--muted)" }}
+                aria-label="Edit profile"
+              >
+                <Pencil size={13} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setAccountOpen((v) => !v)}
+                className="flex h-8 w-8 items-center justify-center rounded-full border"
+                style={{ borderColor: "var(--line-2)", color: "var(--muted)" }}
+                aria-label="Account"
+                aria-expanded={accountOpen}
+              >
+                {signingOut ? <Loader2 size={13} className="animate-spin" /> : <LogOut size={13} />}
+              </button>
+              {accountOpen && (
+                <div
+                  className="card absolute right-0 top-10 z-40 w-44 overflow-hidden p-1 text-left"
+                  style={{ boxShadow: "0 12px 28px rgba(60,40,20,0.16)" }}
+                >
+                  <button
+                    type="button"
+                    className="block w-full rounded-lg px-3 py-2 text-left text-[12.5px] font-semibold"
+                    onClick={() => leave("/signin")}
+                  >
+                    Switch account
+                  </button>
+                  <button
+                    type="button"
+                    className="block w-full rounded-lg px-3 py-2 text-left text-[12.5px]"
+                    style={{ color: "var(--muted)" }}
+                    onClick={() => leave("/")}
+                  >
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </div>
           )}
         </div>
 
