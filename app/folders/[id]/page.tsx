@@ -261,7 +261,14 @@ export default function FolderPage() {
               </div>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 {list.map((proof) => (
-                  <ProofCard key={proof.id} proof={proof} onOpen={(p) => (window.location.href = `/p/${p.id}`)} fluid />
+                  <ProofCard
+                    key={proof.id}
+                    proof={proof}
+                    counts={bundle?.reactions[proof.id]}
+                    author={bundle ? { name: bundle.profile.name, username: bundle.profile.username } : undefined}
+                    onOpen={(p) => (window.location.href = `/p/${p.id}`)}
+                    fluid
+                  />
                 ))}
               </div>
             </section>

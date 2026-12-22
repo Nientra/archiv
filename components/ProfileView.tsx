@@ -23,7 +23,7 @@ export function ProfileView({
   viewerId: string | null;
   onChange: () => Promise<void> | void;
 }) {
-  const { profile, folders, sections, cards, proofs } = bundle;
+  const { profile, folders, sections, cards, proofs, reactions } = bundle;
   const [sheet, setSheet] = useState<
     | { kind: "profile" }
     | { kind: "folder"; folder?: Folder; section?: Section }
@@ -67,14 +67,10 @@ export function ProfileView({
     try {
       const photo = await compressPhoto(file);
       const photoUrl = await store.uploadPhoto(profile.id, photo);
-      let folderId = folders.find((f) => f.sectionId === section.id)?.id ?? null;
-      if (!folderId) {
-        const created = await store.addFolder(profile.id, section.title.trim() || "Uploads", undefined, section.id);
-        folderId = created.id;
-      }
       const title = file.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").slice(0, 60) || "Untitled proof";
       await store.addProof(profile.id, {
-        folderId,
+        folderId: null,
+        sectionId: section.id,
         title,
         description: "",
         photoUrl,
@@ -287,6 +283,7 @@ export function ProfileView({
                 key={proof.id}
                 proof={proof}
                 author={{ name: profile.name, username: profile.username }}
+                counts={reactions[proof.id]}
                 folderName={folderName(proof.folderId)}
                 onOpen={openProof}
                 hidePinChip
@@ -327,6 +324,7 @@ export function ProfileView({
       {sections.map((section) => {
         const sectionCards = cards.filter((c) => c.sectionId === section.id);
         const sectionFolders = folders.filter((f) => f.sectionId === section.id && !f.parentId);
+        const sectionPosts = proofs.filter((p) => p.sectionId === section.id && !p.folderId);
         const verifiedCards = sectionCards.filter((c) => c.verification.status === "verified").length;
         return (
           <section key={section.id}>
@@ -353,6 +351,15 @@ export function ProfileView({
               </span>
             </div>
             <div className="row">
+              {sectionPosts.map((proof) => (
+                <ProofCard
+                  key={proof.id}
+                  proof={proof}
+                  author={{ name: profile.name, username: profile.username }}
+                  counts={reactions[proof.id]}
+                  onOpen={openProof}
+                />
+              ))}
               {sectionFolders.map((folder) => (
                 <FolderCard
                   key={folder.id}
@@ -380,7 +387,7 @@ export function ProfileView({
                 />
               )}
               {isOwner && <AddChip label="Add card" height={136} onClick={() => setSheet({ kind: "card", section })} />}
-              {!isOwner && sectionCards.length === 0 && sectionFolders.length === 0 && (
+              {!isOwner && sectionCards.length === 0 && sectionFolders.length === 0 && sectionPosts.length === 0 && (
                 <p className="self-center text-[11.5px]" style={{ color: "var(--muted)" }}>
                   Nothing here yet.
                 </p>

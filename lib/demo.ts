@@ -121,8 +121,12 @@ function toBundle(state: DemoState, viewerId: string | null): ProfileBundle {
     (f) => isOwner || f.sectionId === null || visibleSectionIds.has(f.sectionId),
   );
   const cards = sortByOrder(state.cards).filter((c) => isOwner || visibleSectionIds.has(c.sectionId));
+  const reactions = Object.fromEntries(
+    Object.entries(loadReactionCountsSync(proofs.map((p) => p.id))),
+  );
   return {
     profile: state.profile,
+    reactions,
     folders,
     sections,
     cards,
@@ -290,6 +294,7 @@ export interface ProofInput {
   title: string;
   description?: string;
   photoUrl?: string | null;
+  photos?: string[];
   links?: { label: string; url: string }[];
   date: string;
   pinned?: boolean;
@@ -306,6 +311,7 @@ export async function addProof(_userId: string, input: ProofInput): Promise<Proo
     title: input.title.trim(),
     description: input.description?.trim() ?? "",
     photoUrl: input.photoUrl ?? null,
+    photos: input.photos ?? [],
     links: input.links ?? [],
     date: input.date,
     pinned: input.pinned ?? false,
@@ -377,6 +383,41 @@ export async function toggleFollow(viewerId: string, username: string): Promise<
     : [...state.following, username];
   save(state);
   return !has;
+}
+
+// Demo reactions live in this browser only, in the same shape as the real ones.
+const REACTIONS_KEY = "archiv-demo-reactions-v1";
+
+function loadReactionCountsSync(proofIds: string[]): Record<string, { likes: number; saves: number }> {
+  const out: Record<string, { likes: number; saves: number }> = {};
+  for (const row of readReactions()) {
+    if (!proofIds.includes(row.proof_id)) continue;
+    const entry = out[row.proof_id] ?? { likes: 0, saves: 0 };
+    if (row.kind === "like") entry.likes += 1;
+    else entry.saves += 1;
+    out[row.proof_id] = entry;
+  }
+  return out;
+}
+
+function readReactions(): { proof_id: string; kind: "like" | "save" }[] {
+  if (!isBrowser()) return [];
+  try {
+    const raw = window.localStorage.getItem(REACTIONS_KEY);
+    return raw ? (JSON.parse(raw) as { proof_id: string; kind: "like" | "save" }[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function loadReactionCounts(proofIds: string[]): Promise<Record<string, { likes: number; saves: number }>> {
+  return loadReactionCountsSync(proofIds);
+}
+
+export async function setReaction(proofId: string, kind: "like" | "save", on: boolean): Promise<void> {
+  const rows = readReactions().filter((r) => !(r.proof_id === proofId && r.kind === kind));
+  if (on) rows.push({ proof_id: proofId, kind });
+  if (isBrowser()) window.localStorage.setItem(REACTIONS_KEY, JSON.stringify(rows));
 }
 
 export { DEMO_USER_ID };

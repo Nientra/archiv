@@ -319,6 +319,46 @@ drop policy if exists follows_delete_own on public.follows;
 create policy follows_delete_own on public.follows
   for delete using (follower_id = auth.uid());
 
+
+-- ---------------------------------------------------------------------------
+-- v4: more than one photo per post, and real reactions
+-- ---------------------------------------------------------------------------
+alter table public.proofs add column if not exists photos text[] not null default '{}';
+
+create table if not exists public.proof_reactions (
+  proof_id uuid not null references public.proofs (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  kind text not null check (kind in ('like', 'save')),
+  created_at timestamptz not null default now(),
+  primary key (proof_id, user_id, kind)
+);
+alter table public.proof_reactions enable row level security;
+create index if not exists proof_reactions_proof_idx on public.proof_reactions (proof_id);
+
+grant select on public.proof_reactions to anon, authenticated;
+grant insert, delete on public.proof_reactions to authenticated;
+
+-- Counts on a public post are readable by anyone who can read the post; a
+-- private post's reactions stay with its owner. Nobody can write a reaction as
+-- someone else.
+drop policy if exists reactions_read_visible on public.proof_reactions;
+create policy reactions_read_visible on public.proof_reactions
+  for select using (
+    user_id = auth.uid()
+    or exists (select 1 from public.proofs p where p.id = proof_id)
+  );
+
+drop policy if exists reactions_insert_own on public.proof_reactions;
+create policy reactions_insert_own on public.proof_reactions
+  for insert with check (
+    user_id = auth.uid()
+    and exists (select 1 from public.proofs p where p.id = proof_id)
+  );
+
+drop policy if exists reactions_delete_own on public.proof_reactions;
+create policy reactions_delete_own on public.proof_reactions
+  for delete using (user_id = auth.uid());
+
 -- ---------------------------------------------------------------------------
 -- Storage: proof photos. The bucket is PRIVATE. A photo is never served by a
 -- plain public URL; the app asks for a short-lived signed URL per render.

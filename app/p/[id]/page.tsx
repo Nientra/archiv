@@ -10,7 +10,7 @@ import { formatDateLabel, hostOf, safeHref } from "@/lib/format";
 import * as store from "@/lib/store";
 import type { Folder, Profile, Proof } from "@/lib/types";
 import { useSession } from "@/lib/useArchiv";
-import { isLiked, isSaved, toggle as toggleReaction } from "@/lib/reactions";
+import { isLiked, isSaved } from "@/lib/reactions";
 
 interface Loaded {
   proof: Proof;
@@ -30,8 +30,12 @@ export default function ProofPage() {
   const [note, setNote] = useState("");
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [likes, setLikes] = useState(0);
+  const [saves, setSaves] = useState(0);
+  const [photoIndex, setPhotoIndex] = useState(0);
 
   const id = params.id ?? "";
+  const photos = data ? (data.proof.photos.length > 0 ? data.proof.photos : data.proof.photoUrl ? [data.proof.photoUrl] : []) : [];
 
   useEffect(() => {
     if (!session.ready) return;
@@ -54,7 +58,37 @@ export default function ProofPage() {
   useEffect(() => {
     setLiked(isLiked(id));
     setSaved(isSaved(id));
+    store
+      .loadReactionCounts([id])
+      .then((counts) => {
+        setLikes(counts[id]?.likes ?? 0);
+        setSaves(counts[id]?.saves ?? 0);
+      })
+      .catch(() => {});
   }, [id]);
+
+  async function react(kind: "like" | "save") {
+    const on = kind === "like" ? !liked : !saved;
+    if (kind === "like") {
+      setLiked(on);
+      setLikes((n) => Math.max(0, n + (on ? 1 : -1)));
+    } else {
+      setSaved(on);
+      setSaves((n) => Math.max(0, n + (on ? 1 : -1)));
+    }
+    try {
+      await store.setReaction(id, kind, on);
+    } catch (err) {
+      if (kind === "like") {
+        setLiked(!on);
+        setLikes((n) => Math.max(0, n + (on ? -1 : 1)));
+      } else {
+        setSaved(!on);
+        setSaves((n) => Math.max(0, n + (on ? -1 : 1)));
+      }
+      setError(err instanceof Error ? err.message : "Could not save that.");
+    }
+  }
 
   async function act(key: string, fn: () => Promise<void>) {
     setBusy(key);
@@ -161,11 +195,39 @@ export default function ProofPage() {
           )}
         </div>
 
-        {/* the photo, full-bleed */}
+        {/* the photos, full-bleed; swipe when there is more than one */}
         <div className="mt-3 overflow-hidden rounded-2xl">
-          {proof.photoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={proof.photoUrl} alt={proof.title} className="w-full object-cover" style={{ maxHeight: 420 }} />
+          {photos.length > 0 ? (
+            <>
+              <div className="scroll-row" style={{ display: "flex", overflowX: "auto", scrollSnapType: "x mandatory" }}>
+                {photos.map((src, index) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={`${src}-${index}`}
+                    src={src}
+                    alt={`${proof.title} ${index + 1}`}
+                    onScroll={() => setPhotoIndex(index)}
+                    className="w-full flex-none object-cover"
+                    style={{ maxHeight: 420, scrollSnapAlign: "start" }}
+                  />
+                ))}
+              </div>
+              {photos.length > 1 && (
+                <div className="mt-1.5 flex justify-center gap-1">
+                  {photos.map((src, index) => (
+                    <span
+                      key={`dot-${index}`}
+                      style={{
+                        width: 5,
+                        height: 5,
+                        borderRadius: 999,
+                        background: index === photoIndex ? "var(--accent)" : "var(--line-2)",
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
           ) : (
             <div className="art flex items-center justify-center" style={{ height: 170 }}>
               <span className="mono relative z-10 text-[10px] uppercase tracking-[0.18em]" style={{ color: "#b08f74" }}>
@@ -180,12 +242,12 @@ export default function ProofPage() {
           <button
             type="button"
             aria-label={liked ? "Unlike" : "Like"}
-            onClick={() => setLiked(toggleReaction("liked", proof.id))}
+            onClick={() => void react("like")}
             className="flex items-center gap-1.5"
           >
             <Heart size={18} style={{ color: liked ? "#c0392b" : "var(--muted)", fill: liked ? "#c0392b" : "none" }} />
             <span className="mono text-[10px]" style={{ color: "var(--muted-2)" }}>
-              {liked ? "liked" : "like"}
+              {likes > 0 ? likes : ""} {liked ? "liked" : "like"}
             </span>
           </button>
           <span className="flex items-center gap-1.5" style={{ color: "var(--muted)" }}>
@@ -194,12 +256,12 @@ export default function ProofPage() {
           <button
             type="button"
             aria-label={saved ? "Remove from saved" : "Save"}
-            onClick={() => setSaved(toggleReaction("saved", proof.id))}
+            onClick={() => void react("save")}
             className="ml-auto flex items-center gap-1.5"
           >
             <Bookmark size={18} style={{ color: saved ? "var(--accent)" : "var(--muted)", fill: saved ? "var(--accent)" : "none" }} />
             <span className="mono text-[10px]" style={{ color: "var(--muted-2)" }}>
-              {saved ? "saved" : "save"}
+              {saves > 0 ? saves : ""} {saved ? "saved" : "save"}
             </span>
           </button>
         </div>

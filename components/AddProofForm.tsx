@@ -50,7 +50,8 @@ export function AddProofForm({
 
   const [fetching, setFetching] = useState<SourceKey | null>(null);
   const [fetched, setFetched] = useState<Verification | null>(null);
-  const [photo, setPhoto] = useState<{ blob: Blob; dataUrl: string } | null>(null);
+  const [photos, setPhotos] = useState<{ blob: Blob; dataUrl: string }[]>([]);
+  const photo = photos[0] ?? null;
   const [photoBusy, setPhotoBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -103,15 +104,21 @@ export function AddProofForm({
     }
   }
 
-  async function pickPhoto(file: File | undefined) {
-    if (!file) return;
+  async function pickPhotos(files: FileList | null) {
+    const list = Array.from(files ?? []);
+    if (list.length === 0) return;
     setPhotoBusy(true);
     setError("");
     try {
-      setPhoto(await compressPhoto(file));
+      const next: { blob: Blob; dataUrl: string }[] = [];
+      for (const file of list) {
+        const compressed = await compressPhoto(file);
+        next.push({ blob: compressed.blob, dataUrl: compressed.dataUrl });
+      }
+      setPhotos(next);
     } catch (e) {
       setError(e instanceof Error ? e.message : "That photo could not be prepared.");
-      setPhoto(null);
+      setPhotos([]);
     } finally {
       setPhotoBusy(false);
     }
@@ -126,16 +133,18 @@ export function AddProofForm({
     setSaving(true);
     setError("");
     try {
-      let photoUrl: string | null = null;
-      if (photo) {
+      const uploaded: string[] = [];
+      for (const item of photos) {
         // A failed upload is a failed save: never a proof that quietly lost its photo.
-        photoUrl = await store.uploadPhoto(userId, photo);
+        uploaded.push(await store.uploadPhoto(userId, item));
       }
+      const photoUrl: string | null = uploaded[0] ?? null;
       const proof = await store.addProof(userId, {
         folderId,
         title: title.trim(),
         description: description.trim(),
         photoUrl,
+        photos: uploaded,
         links: linkUrl.trim() ? [{ label: "Proof link", url: linkUrl.trim() }] : [],
         date,
         pinned: false,
@@ -262,13 +271,13 @@ export function AddProofForm({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={photo.dataUrl} alt="Proof photo preview" className="h-16 w-16 rounded-xl object-cover" />
               <span className="flex-1 text-[11.5px]" style={{ color: "var(--muted)" }}>
-                Photo ready · compressed before upload
+                {photos.length > 1 ? `${photos.length} photos ready` : "Photo ready"} · compressed before upload
               </span>
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setPhoto(null);
+                  setPhotos([]);
                   if (fileRef.current) fileRef.current.value = "";
                 }}
                 className="rounded-full p-1.5"
@@ -284,11 +293,18 @@ export function AddProofForm({
                 {photoBusy ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={17} />}
               </span>
               <span className="flex-1 text-[11.5px]" style={{ color: "var(--muted)" }}>
-                Add a photo — resized to 1600px before it is saved
+                Add photos — resized to 1600px before they are saved
               </span>
             </>
           )}
-          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0])} />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(e) => void pickPhotos(e.target.files)}
+          />
         </div>
       </section>
 

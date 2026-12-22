@@ -15,6 +15,7 @@ import type {
   SectionCard,
   Verification,
   Visibility,
+  ReactionCounts,
 } from "./types";
 import { ACCENTS, SELF_VERIFICATION } from "./types";
 import type { ProofInput } from "./demo";
@@ -159,6 +160,7 @@ function mapProof(row: Row): Proof {
     title: str(row.title),
     description: str(row.description),
     photoUrl: (row.photo_url as string | null) ?? null,
+    photos: Array.isArray(row.photos) ? (row.photos as string[]) : [],
     links: Array.isArray(row.links) ? (row.links as Proof["links"]) : [],
     date: str(row.date),
     pinned: Boolean(row.pinned),
@@ -202,9 +204,11 @@ async function bundleFor(profileRow: Row, viewerId: string | null): Promise<Prof
 
   const proofs = (proofsRes.data ?? []).map((r) => mapProof(r as Row));
   await attachPhotoUrls(proofs);
+  const reactions = await loadReactionCounts(proofs.map((p) => p.id));
 
   return {
     profile,
+    reactions,
     folders: (foldersRes.data ?? []).map((r) => mapFolder(r as Row)),
     sections,
     cards: (cardsRes.data ?? []).map((r) => mapCard(r as Row)),
@@ -220,11 +224,19 @@ async function attachPhotoUrls(proofs: Proof[]): Promise<void> {
   const db = client();
   await Promise.all(
     proofs.map(async (proof) => {
-      const stored = proof.photoUrl;
-      if (!stored) return;
-      if (/^(https?:|data:)/.test(stored)) return; // demo data URL or a legacy public URL
-      const { data, error } = await db.storage.from(BUCKET).createSignedUrl(stored, 60 * 60);
-      proof.photoUrl = error || !data ? null : data.signedUrl;
+      const stored = [proof.photoUrl, ...proof.photos].filter(
+        (value): value is string => Boolean(value) && !/^(https?:|data:)/.test(String(value)),
+      );
+      if (stored.length === 0) return;
+      const signed = await Promise.all(
+        stored.map(async (path) => {
+          const { data, error } = await db.storage.from(BUCKET).createSignedUrl(path, 60 * 60);
+          return error || !data ? null : data.signedUrl;
+        }),
+      );
+      const usable = signed.filter((value): value is string => Boolean(value));
+      proof.photos = usable;
+      proof.photoUrl = usable[0] ?? null;
     }),
   );
 }
@@ -453,6 +465,7 @@ export async function addProof(userId: string, input: ProofInput): Promise<Proof
       title: input.title.trim(),
       description: input.description?.trim() ?? "",
       photo_url: input.photoUrl ?? null,
+      photos: input.photos ?? [],
       section_id: input.sectionId ?? null,
       links: input.links ?? [],
       date: input.date,
@@ -514,6 +527,51 @@ export async function uploadPhoto(userId: string, blob: Blob): Promise<string> {
     throw new Error(`Photo upload failed: ${error.message}`);
   }
   return path;
+}
+
+export async function loadReactionCounts(
+  proofIds: string[],
+): Promise<Record<string, ReactionCounts>> {
+  const out: Record<string, ReactionCounts> = {};
+  if (proofIds.length === 0) return out;
+  const { data, error } = await client()
+    .from("proof_reactions")
+    .select("proof_id, kind")
+    .in("proof_id", proofIds);
+  if (error) return out;
+  for (const row of (data ?? []) as Row[]) {
+    const id = str(row.proof_id);
+    const entry = out[id] ?? { likes: 0, saves: 0 };
+    if (row.kind === "like") entry.likes += 1;
+    else entry.saves += 1;
+    out[id] = entry;
+  }
+  return out;
+}
+
+export async function setReaction(
+  proofId: string,
+  kind: "like" | "save",
+  on: boolean,
+): Promise<void> {
+  const db = client();
+  const { data: userData } = await db.auth.getUser();
+  const userId = userData.user?.id;
+  if (!userId) throw new Error("Sign in to react to a post.");
+  if (on) {
+    const { error } = await db
+      .from("proof_reactions")
+      .upsert({ proof_id: proofId, user_id: userId, kind }, { onConflict: "proof_id,user_id,kind" });
+    if (error) throw new Error(error.message);
+  } else {
+    const { error } = await db
+      .from("proof_reactions")
+      .delete()
+      .eq("proof_id", proofId)
+      .eq("user_id", userId)
+      .eq("kind", kind);
+    if (error) throw new Error(error.message);
+  }
 }
 
 export async function loadProofById(

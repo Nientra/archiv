@@ -143,6 +143,7 @@ export async function moveCard(id: string, direction: "up" | "down"): Promise<vo
 export interface NewProof {
   folderId: string | null;
   sectionId?: string | null;
+  photos?: string[];
   title: string;
   description: string;
   photoUrl: string | null;
@@ -174,6 +175,20 @@ export async function uploadPhoto(
   photo: { blob: Blob; dataUrl: string },
 ): Promise<string> {
   return live() ? sb.uploadPhoto(userId, photo.blob) : demo.uploadPhoto(userId, photo.dataUrl);
+}
+
+export async function loadReactionCounts(
+  proofIds: string[],
+): Promise<Record<string, { likes: number; saves: number }>> {
+  return live() ? sb.loadReactionCounts(proofIds) : demo.loadReactionCounts(proofIds);
+}
+
+export async function setReaction(
+  proofId: string,
+  kind: "like" | "save",
+  on: boolean,
+): Promise<void> {
+  return live() ? sb.setReaction(proofId, kind, on) : demo.setReaction(proofId, kind, on);
 }
 
 // ---------------------------------------------------------------- follows

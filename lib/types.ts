@@ -75,6 +75,8 @@ export interface Proof {
   title: string;
   description: string;
   photoUrl: string | null;
+  /** Every photo on the post, in order. The first one is also photoUrl. */
+  photos: string[];
   links: ProofLink[];
   date: string; // yyyy-mm-dd
   pinned: boolean;
@@ -85,10 +87,17 @@ export interface Proof {
 
 export interface ProfileBundle {
   profile: Profile;
+  /** Likes and saves per post id, readable for every post in this bundle. */
+  reactions: Record<string, ReactionCounts>;
   folders: Folder[];
   sections: Section[];
   cards: SectionCard[];
   proofs: Proof[];
+}
+
+export interface ReactionCounts {
+  likes: number;
+  saves: number;
 }
 
 export const SELF_VERIFICATION: Verification = { status: "self" };
