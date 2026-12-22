@@ -1076,11 +1076,15 @@ html.dark .profile-page:not([data-has-bg="true"]) .profile-bg-layer {
 
 /* ------------------------------------------------- the name block gets a box
    His call: over a photo the only panel on the page is the one behind the name
-   block (name, handle, location). Sections stay straight on the photo, and the
-   photo is never covered beyond that block. */
+   block (name, handle, location), and it hugs the text instead of running the
+   full width. Sections stay straight on the photo, and the photo is never
+   covered beyond that block. */
 .profile-page[data-has-bg="true"] .name-block {
+  flex: 0 1 auto;
+  width: fit-content;
+  max-width: 100%;
   margin-top: 6px;
-  padding: 7px 12px 9px;
+  padding: 6px 11px 8px;
   border-radius: 16px;
   background: color-mix(in srgb, var(--panel) 80%, transparent);
   border: 1px solid color-mix(in srgb, var(--panel) 55%, transparent);
