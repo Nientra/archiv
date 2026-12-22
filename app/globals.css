@@ -970,3 +970,21 @@ html.dark .profile-page[data-has-bg="true"] {
     0 1px 3px rgba(0, 0, 0, 0.82),
     0 0 18px rgba(0, 0, 0, 0.66);
 }
+
+/* Second pass on the muted lines: 80% ink still measured 3.26:1 and 3.13:1 on
+   the brightest cloud in his photo, so they take more ink again and a wider
+   halo. Headings stay distinct by weight and size, not by being darker. */
+.profile-page[data-has-bg="true"] {
+  --muted: color-mix(in srgb, var(--text) 92%, var(--bg));
+  --muted-2: color-mix(in srgb, var(--text) 84%, var(--bg));
+  text-shadow:
+    0 1px 2px color-mix(in srgb, var(--bg) 96%, transparent),
+    0 0 22px color-mix(in srgb, var(--bg) 85%, transparent);
+}
+html.dark .profile-page[data-has-bg="true"] {
+  --muted: color-mix(in srgb, var(--text) 92%, var(--bg));
+  --muted-2: color-mix(in srgb, var(--text) 84%, var(--bg));
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.88),
+    0 0 22px rgba(0, 0, 0, 0.72);
+}
