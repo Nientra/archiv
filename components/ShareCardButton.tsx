@@ -77,8 +77,25 @@ const CARD_THEMES: Record<string, { light: CardTheme; dark: CardTheme }> = {
 
 const DEFAULT_THEME = CARD_THEMES.warm.light;
 
+/** Preview aid: ?cardTheme=ink&cardMode=dark renders the card in that theme
+    without saving anything to the profile. Inert without the parameter. */
+function previewTheme(): CardTheme | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const theme = params.get("cardTheme");
+    if (!theme || !CARD_THEMES[theme]) return null;
+    const mode = params.get("cardMode") === "dark" ? "dark" : "light";
+    return CARD_THEMES[theme][mode];
+  } catch {
+    return null;
+  }
+}
+
 /** The card wears the profile's own theme, so a shared image looks like the page it came from. */
 export function cardTheme(profile?: Pick<Profile, "theme" | "themeMode"> | null): CardTheme {
+  const preview = previewTheme();
+  if (preview) return preview;
   if (!profile) return DEFAULT_THEME;
   const pair = CARD_THEMES[profile.theme] ?? CARD_THEMES.warm;
   return profile.themeMode === "dark" ? pair.dark : pair.light;
@@ -290,6 +307,18 @@ function drawBase(
     ctx.lineTo(W, BAND_H + STRIP_H);
     ctx.stroke();
   }
+
+  // The text block gets its own paper surface. A washed photo behind type is
+  // readable on a quiet photo and unreadable on a bright one, so the lower half
+  // of the card is solid paper: the band and the banner strip stay as they are.
+  ctx.fillStyle = t.paper;
+  ctx.fillRect(0, BAND_H + STRIP_H, W, H - (BAND_H + STRIP_H));
+  ctx.strokeStyle = t.line;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, BAND_H + STRIP_H);
+  ctx.lineTo(W, BAND_H + STRIP_H);
+  ctx.stroke();
 }
 
 function drawEyebrow(ctx: CanvasRenderingContext2D, t: CardTheme, text: string, y: number) {
@@ -516,8 +545,6 @@ async function renderProfileCard(props: Extract<ShareCardProps, { kind: "profile
   const titleBottom = drawTitle(ctx, t, props.profile.name || "Subash", CONTENT_TOP + 108);
 
   let y = titleBottom + 56;
-  const { folders, proofs, verified } = props.stats;
-  y = drawDetail(ctx, t, `${folders} skills · ${proofs} proofs · ${verified} verified`, y) + 56;
   if (props.profile.bio) y = drawDetail(ctx, t, truncate(props.profile.bio, 160), y) + 56;
   if (props.profile.goalTitle) {
     const progress = Math.max(0, Math.min(100, props.profile.goalProgress));
