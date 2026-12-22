@@ -483,7 +483,13 @@ async function renderSkillCard(props: Extract<ShareCardProps, { kind: "skill" }>
   return canvas;
 }
 
-function drawGoalBar(ctx: CanvasRenderingContext2D, t: CardTheme, progress: number, y: number): number {
+function drawGoalBar(
+  ctx: CanvasRenderingContext2D,
+  t: CardTheme,
+  progress: number,
+  y: number,
+  showPercent = true,
+): number {
   const barY = y + 40;
   const barW = W - MARGIN * 2;
   const barH = 36;
@@ -500,15 +506,20 @@ function drawGoalBar(ctx: CanvasRenderingContext2D, t: CardTheme, progress: numb
     ctx.fill();
   }
 
-  ctx.fillStyle = t.ink;
+  const noteY = showPercent ? barY + barH + 116 : barY + barH + 62;
+  if (showPercent) {
+    ctx.fillStyle = t.ink;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = `700 40px ${SANS}`;
+    ctx.fillText(`${progress}% there`, MARGIN, barY + barH + 62);
+  }
+  ctx.fillStyle = t.muted;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.font = `700 40px ${SANS}`;
-  ctx.fillText(`${progress}% there`, MARGIN, barY + barH + 62);
-  ctx.fillStyle = t.muted;
   ctx.font = `400 33px ${SANS}`;
-  ctx.fillText("One small proof at a time.", MARGIN, barY + barH + 116);
-  return barY + barH + 116;
+  ctx.fillText("One small proof at a time.", MARGIN, noteY);
+  return noteY;
 }
 
 async function renderGoalCard(props: Extract<ShareCardProps, { kind: "goal" }>): Promise<HTMLCanvasElement> {
@@ -553,7 +564,7 @@ async function renderProfileCard(props: Extract<ShareCardProps, { kind: "profile
     ctx.textBaseline = "alphabetic";
     ctx.font = `700 40px ${SANS}`;
     ctx.fillText(`${props.profile.goalTitle} — ${progress}% there`, MARGIN, y);
-    y = drawGoalBar(ctx, t, progress, y + 8);
+    y = drawGoalBar(ctx, t, progress, y + 8, false);
   }
 
   const qr = await qrImage(profileUrl(props.username ?? "subash"));
