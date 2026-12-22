@@ -15,7 +15,9 @@ export default function PublicProfilePage() {
 
   const isOwner = Boolean(bundle && session.userId && bundle.profile.id === session.userId);
 
-  if (loading && !bundle) {
+  // Before the session resolves there is no bundle yet, but that is not
+  // "this profile does not exist" - keep the spinner up until we know.
+  if (!session.ready || (loading && !bundle)) {
     return (
       <>
         <TopBar back="/" title="Profile" right={<ThemeToggle />} />
