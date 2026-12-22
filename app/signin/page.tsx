@@ -2,19 +2,38 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Mail, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Loader2, Mail, ShieldCheck, User } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
 import { backendName } from "@/lib/store";
 import { signInWithEmail } from "@/lib/supabase";
+import { passwordSignIn } from "@/lib/auth-client";
+
+type Mode = "password" | "link";
 
 export default function SignInPage() {
+  const [mode, setMode] = useState<Mode>("password");
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const demo = backendName() === "demo";
 
-  async function submit(e: React.FormEvent) {
+  async function submitPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await passwordSignIn(identifier.trim(), password);
+      window.location.href = "/";
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Wrong username or password.");
+      setBusy(false);
+    }
+  }
+
+  async function submitLink(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
@@ -36,8 +55,7 @@ export default function SignInPage() {
           <ShieldCheck size={22} style={{ color: "var(--accent)" }} />
           <h1 className="serif mt-3 text-2xl font-semibold">Sign in to Archiv</h1>
           <p className="mt-2 text-[12.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
-            One email link, no password. Your profile is created the first time you sign in, and only you can write to
-            it.
+            Use your username and password, or have a link emailed to you. Only you can write to your profile.
           </p>
 
           {demo ? (
@@ -49,35 +67,113 @@ export default function SignInPage() {
                 <ArrowLeft size={12} className="inline" /> Back to the demo profile
               </Link>
             </div>
-          ) : sent ? (
-            <div className="mt-4 rounded-xl px-3 py-3 text-[12px] leading-relaxed" style={{ background: "var(--sage-bg)", color: "var(--sage-ink)" }}>
-              Check <b>{email}</b> for the sign-in link. Open it on this device and you land back here, signed in.
-            </div>
           ) : (
-            <form onSubmit={submit} className="mt-4">
-              <label className="label">Email</label>
-              <div className="mt-1.5 flex items-center gap-2 rounded-xl border px-3 py-2" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
-                <Mail size={14} style={{ color: "var(--muted-2)" }} />
-                <input
-                  className="w-full bg-transparent text-[13px] outline-none"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                />
+            <>
+              <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl p-1" style={{ background: "var(--panel-2)" }}>
+                {(["password", "link"] as Mode[]).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setMode(m);
+                      setError("");
+                    }}
+                    className="rounded-lg py-1.5 text-[12px] font-semibold transition"
+                    style={
+                      mode === m
+                        ? { background: "var(--panel)", color: "var(--ink)", boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
+                        : { color: "var(--muted)" }
+                    }
+                  >
+                    {m === "password" ? "Password" : "Email link"}
+                  </button>
+                ))}
               </div>
-              {error && (
-                <p className="mt-2 rounded-xl px-3 py-2 text-[12px]" style={{ background: "#fdecec", color: "#a32d2d" }}>
-                  {error}
-                </p>
+
+              {mode === "password" ? (
+                <form onSubmit={submitPassword} className="mt-4">
+                  <label className="label">Username or email</label>
+                  <div className="mt-1.5 flex items-center gap-2 rounded-xl border px-3 py-2" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+                    <User size={14} style={{ color: "var(--muted-2)" }} />
+                    <input
+                      className="w-full bg-transparent text-[13px] outline-none"
+                      type="text"
+                      required
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      placeholder="mksubash"
+                      autoComplete="username"
+                    />
+                  </div>
+                  <label className="label mt-3 block">Password</label>
+                  <div className="mt-1.5 flex items-center gap-2 rounded-xl border px-3 py-2" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+                    <input
+                      className="w-full bg-transparent text-[13px] outline-none"
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Your password"
+                      autoComplete="current-password"
+                    />
+                  </div>
+                  {error && (
+                    <p className="mt-2 rounded-xl px-3 py-2 text-[12px]" style={{ background: "#fdecec", color: "#a32d2d" }}>
+                      {error}
+                    </p>
+                  )}
+                  <button type="submit" className="btn fill mt-4 w-full" disabled={busy}>
+                    {busy ? <Loader2 size={16} className="animate-spin" /> : null}
+                    Sign in
+                  </button>
+                  <div className="mt-3 flex items-center justify-between text-[11.5px]">
+                    <Link href="/reset" style={{ color: "var(--muted)" }}>
+                      Forgot your password?
+                    </Link>
+                    <Link href="/signup" className="font-semibold" style={{ color: "var(--accent-deep)" }}>
+                      Create an account
+                    </Link>
+                  </div>
+                </form>
+              ) : sent ? (
+                <div className="mt-4 rounded-xl px-3 py-3 text-[12px] leading-relaxed" style={{ background: "var(--sage-bg)", color: "var(--sage-ink)" }}>
+                  Check <b>{email}</b> for the sign-in link. Open it on this device and you land back here, signed in.
+                </div>
+              ) : (
+                <form onSubmit={submitLink} className="mt-4">
+                  <label className="label">Email</label>
+                  <div className="mt-1.5 flex items-center gap-2 rounded-xl border px-3 py-2" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+                    <Mail size={14} style={{ color: "var(--muted-2)" }} />
+                    <input
+                      className="w-full bg-transparent text-[13px] outline-none"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                    />
+                  </div>
+                  {error && (
+                    <p className="mt-2 rounded-xl px-3 py-2 text-[12px]" style={{ background: "#fdecec", color: "#a32d2d" }}>
+                      {error}
+                    </p>
+                  )}
+                  <button type="submit" className="btn fill mt-4 w-full" disabled={busy}>
+                    {busy ? <Loader2 size={16} className="animate-spin" /> : null}
+                    Send the link
+                  </button>
+                  <div className="mt-3 flex items-center justify-between text-[11.5px]">
+                    <Link href="/reset" style={{ color: "var(--muted)" }}>
+                      Forgot your password?
+                    </Link>
+                    <Link href="/signup" className="font-semibold" style={{ color: "var(--accent-deep)" }}>
+                      Create an account
+                    </Link>
+                  </div>
+                </form>
               )}
-              <button type="submit" className="btn fill mt-4 w-full" disabled={busy}>
-                {busy ? <Loader2 size={16} className="animate-spin" /> : null}
-                Send the link
-              </button>
-            </form>
+            </>
           )}
         </div>
       </div>

@@ -1,0 +1,65 @@
+import { adminClient, clientKey, jsonError, tooManyAttempts } from "@/lib/server";
+
+const USERNAME = /^[a-z0-9_]{3,20}$/;
+const MIN_PASSWORD = 8;
+
+/**
+ * Create an account with a chosen username and password. The answer is the same
+ * whether or not the address already exists, so this cannot be used to test
+ * which emails have accounts.
+ */
+export async function POST(req: Request) {
+  const body = (await req.json().catch(() => ({}))) as {
+    email?: string;
+    username?: string;
+    password?: string;
+  };
+  const email = (body.email ?? "").trim().toLowerCase();
+  const username = (body.username ?? "").trim().toLowerCase();
+  const password = body.password ?? "";
+
+  if (tooManyAttempts(`signup|${clientKey(req)}`)) {
+    return jsonError("Too many attempts. Try again in a few minutes.", 429);
+  }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return jsonError("That email does not look right.", 400);
+  if (!USERNAME.test(username)) {
+    return jsonError("Usernames are 3 to 20 letters, numbers or underscores.", 400);
+  }
+  if (password.length < MIN_PASSWORD) {
+    return jsonError(`Passwords need at least ${MIN_PASSWORD} characters.`, 400);
+  }
+
+  const admin = adminClient();
+  if (!admin) return jsonError("Accounts are not set up on this site.", 503);
+
+  const { data: taken } = await admin.from("profiles").select("id").ilike("username", username).maybeSingle();
+  if (taken) return jsonError("That username is taken.", 409);
+
+  const { data: created, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: false,
+    user_metadata: { username },
+  });
+
+  if (error || !created?.user) {
+    // Existing address, or a rejected password: say the same thing either way.
+    return Response.json({ ok: true, needsConfirmation: true });
+  }
+
+  // Reserve the username now, so the profile page does not invent one later.
+  const { error: profileError } = await admin.from("profiles").insert({
+    id: created.user.id,
+    username,
+    name: username.charAt(0).toUpperCase() + username.slice(1),
+    bio: "",
+    location: "",
+    goal_title: "",
+    goal_progress: 0,
+  });
+  if (profileError && !/duplicate|unique/i.test(profileError.message)) {
+    return jsonError(profileError.message, 500);
+  }
+
+  return Response.json({ ok: true, needsConfirmation: true });
+}
