@@ -12,10 +12,12 @@ import { initials } from "@/lib/format";
  * broken image falls back to initials.
  */
 const AVATAR_KEY = "archiv-owner-avatar";
+const AVATAR_EVENT = "archiv-avatar";
 
 export function rememberOwnerAvatar(name: string, url: string | null): void {
   try {
     window.localStorage.setItem(AVATAR_KEY, JSON.stringify({ name, url }));
+    window.dispatchEvent(new Event(AVATAR_EVENT));
   } catch {
     /* private mode — the initials fallback still works */
   }
@@ -24,12 +26,17 @@ export function rememberOwnerAvatar(name: string, url: string | null): void {
 export function useOwnerAvatar(): { name: string; url: string | null } | null {
   const [avatar, setAvatar] = useState<{ name: string; url: string | null } | null>(null);
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(AVATAR_KEY);
-      if (raw) setAvatar(JSON.parse(raw) as { name: string; url: string | null });
-    } catch {
-      /* ignore */
-    }
+    const read = () => {
+      try {
+        const raw = window.localStorage.getItem(AVATAR_KEY);
+        if (raw) setAvatar(JSON.parse(raw) as { name: string; url: string | null });
+      } catch {
+        /* ignore */
+      }
+    };
+    read();
+    window.addEventListener(AVATAR_EVENT, read);
+    return () => window.removeEventListener(AVATAR_EVENT, read);
   }, []);
   return avatar;
 }
