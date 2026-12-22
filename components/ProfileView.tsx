@@ -22,6 +22,7 @@ import {
   Plus,
   Share2,
   Sparkles,
+  Target,
   Twitter,
   UserPlus,
   Youtube,
@@ -543,71 +544,43 @@ export function ProfileView({
                   );
                 })}
                 {isOwner && (
-                  <button type="button" className="chip add" onClick={() => setSheet({ kind: "links" })}>
-                    <Pencil size={11} /> Edit links
-                  </button>
+                  <>
+                    <button type="button" className="chip add" onClick={() => setSheet({ kind: "links" })}>
+                      <Pencil size={11} /> Edit links
+                    </button>
+                    <button
+                      type="button"
+                      className="chip add"
+                      onClick={() => setSheet({ kind: "goal" })}
+                      aria-label="Edit your current goal"
+                    >
+                      <Target size={11} />
+                      {profile.goalTitle ? `${Math.round(profile.goalProgress)}% goal` : "Set a goal"}
+                    </button>
+                  </>
                 )}
               </div>
             ) : (
               isOwner && (
-                <div className="mt-3">
+                <div className="mt-3 flex flex-wrap items-center gap-2">
                   <button type="button" className="chip add" onClick={() => setSheet({ kind: "links" })}>
                     <Plus size={11} /> Add links — CV, LinkedIn, site
+                  </button>
+                  <button
+                    type="button"
+                    className="chip add"
+                    onClick={() => setSheet({ kind: "goal" })}
+                    aria-label="Edit your current goal"
+                  >
+                    <Target size={11} />
+                    {profile.goalTitle ? `${Math.round(profile.goalProgress)}% goal` : "Set a goal"}
                   </button>
                 </div>
               )
             )}
 
-            <div className="stat-row mt-3 flex items-start">
-              <div className="min-w-0 flex-1">
-                <div className="serif text-[18px] font-semibold leading-none">{folders.length}</div>
-                <div className="label mt-1 whitespace-nowrap">Skills</div>
-              </div>
-              <div className="min-w-0 flex-1 border-l pl-2.5" style={{ borderColor: "#eedcc6" }}>
-                <div className="serif text-[18px] font-semibold leading-none">{proofs.length}</div>
-                <div className="label mt-1 whitespace-nowrap">Proofs</div>
-              </div>
-              <div className="min-w-0 flex-1 border-l pl-2.5" style={{ borderColor: "#eedcc6" }}>
-                <div className="serif text-[18px] font-semibold leading-none" style={{ color: "var(--sage-ink)" }}>
-                  {verifiedCount}
-                </div>
-                <div className="label mt-1 whitespace-nowrap">Verified</div>
-              </div>
-              <div className="min-w-0 flex-1 border-l pl-2.5" style={{ borderColor: "#eedcc6" }}>
-                <div className="serif text-[18px] font-semibold leading-none">
-                  {profile.goalTitle ? `${Math.round(profile.goalProgress)}%` : "—"}
-                </div>
-                <div className="label mt-1 whitespace-nowrap">Goal</div>
-              </div>
-            </div>
-
-            {profile.goalTitle ? (
-              <button
-                type="button"
-                className="mt-3 block w-full text-left"
-                onClick={() => isOwner && setSheet({ kind: "goal" })}
-                style={{ cursor: isOwner ? "pointer" : "default" }}
-                aria-label={isOwner ? "Edit your goal" : undefined}
-              >
-                <div className="progress">
-                  <i style={{ width: `${Math.max(0, Math.min(100, profile.goalProgress))}%` }} />
-                </div>
-                <div className="mt-1 flex items-center justify-between gap-2 text-[10px]" style={{ color: "var(--muted)" }}>
-                  <span className="min-w-0 truncate">
-                    {profile.goalTitle} ·{" "}
-                    <b style={{ color: "var(--accent-deep)" }}>{Math.round(profile.goalProgress)}% there</b>
-                  </span>
-                  {isOwner && <span style={{ color: "var(--muted-2)" }}>Tap to edit</span>}
-                </div>
-              </button>
-            ) : (
-              isOwner && (
-                <button type="button" className="chip add mt-3" onClick={() => setSheet({ kind: "goal" })}>
-                  <Plus size={11} /> Set a current goal
-                </button>
-              )
-            )}
-
+            {/* The counts and the goal bar live in the edit sheet now: the front
+                stays name, links, buttons and proofs. */}
             <div className="action-row mt-4 flex gap-2">
               {!isOwner && (
                 <button
