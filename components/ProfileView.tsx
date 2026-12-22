@@ -558,28 +558,28 @@ export function ProfileView({
               )
             )}
 
-            <div className="stat-row mt-4 flex items-start">
-              <div className="flex-1">
-                <div className="serif text-[23px] font-semibold leading-none">{folders.length}</div>
-                <div className="label mt-1.5">Skills</div>
+            <div className="stat-row mt-3 flex items-start">
+              <div className="min-w-0 flex-1">
+                <div className="serif text-[18px] font-semibold leading-none">{folders.length}</div>
+                <div className="label mt-1 whitespace-nowrap">Skills</div>
               </div>
-              <div className="flex-1 border-l pl-3" style={{ borderColor: "#eedcc6" }}>
-                <div className="serif text-[23px] font-semibold leading-none">{proofs.length}</div>
-                <div className="label mt-1.5">Proofs</div>
+              <div className="min-w-0 flex-1 border-l pl-2.5" style={{ borderColor: "#eedcc6" }}>
+                <div className="serif text-[18px] font-semibold leading-none">{proofs.length}</div>
+                <div className="label mt-1 whitespace-nowrap">Proofs</div>
               </div>
-              <div className="flex-1 border-l pl-3" style={{ borderColor: "#eedcc6" }}>
-                <div className="serif text-[23px] font-semibold leading-none" style={{ color: "var(--sage-ink)" }}>
+              <div className="min-w-0 flex-1 border-l pl-2.5" style={{ borderColor: "#eedcc6" }}>
+                <div className="serif text-[18px] font-semibold leading-none" style={{ color: "var(--sage-ink)" }}>
                   {verifiedCount}
                 </div>
-                <div className="label mt-1.5">Verified</div>
+                <div className="label mt-1 whitespace-nowrap">Verified</div>
               </div>
-              <div className="flex-1 border-l pl-3" style={{ borderColor: "#eedcc6" }}>
-                <div className="serif text-[23px] font-semibold leading-none">
+              <div className="min-w-0 flex-1 border-l pl-2.5" style={{ borderColor: "#eedcc6" }}>
+                <div className="serif text-[18px] font-semibold leading-none">
                   {profile.goalTitle ? `${Math.round(profile.goalProgress)}%` : "—"}
                 </div>
-                <div className="label mt-1.5">Current goal</div>
+                <div className="label mt-1 whitespace-nowrap">Goal</div>
                 {profile.goalTitle && (
-                  <div className="mt-0.5 text-[11px]" style={{ color: "var(--muted)" }}>
+                  <div className="mt-0.5 truncate text-[10px]" style={{ color: "var(--muted)" }}>
                     {profile.goalTitle}
                   </div>
                 )}
@@ -597,8 +597,8 @@ export function ProfileView({
                 <div className="progress">
                   <i style={{ width: `${Math.max(0, Math.min(100, profile.goalProgress))}%` }} />
                 </div>
-                <div className="mt-1.5 flex justify-between text-[10.5px]" style={{ color: "var(--muted)" }}>
-                  <span>
+                <div className="mt-1 flex items-center justify-between gap-2 text-[10px]" style={{ color: "var(--muted)" }}>
+                  <span className="min-w-0 truncate">
                     {profile.goalTitle} ·{" "}
                     <b style={{ color: "var(--accent-deep)" }}>{Math.round(profile.goalProgress)}% there</b>
                   </span>

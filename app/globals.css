@@ -304,7 +304,7 @@ body {
 }
 
 .progress {
-  height: 7px;
+  height: 5px;
   border-radius: 999px;
   background: #faecd7;
   overflow: hidden;
