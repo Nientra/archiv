@@ -951,3 +951,22 @@ html.dark .profile-page[data-has-bg="true"] {
 .profile-page[data-has-bg="true"] img {
   text-shadow: none;
 }
+
+/* The muted lines were the ones that failed once the panels went: measured on
+   his sunset photo, the count line came out at 1.79:1 and 1.72:1 in light mode.
+   Instead of a surface behind them, they take more of the ink colour and a
+   stronger halo. */
+.profile-page[data-has-bg="true"] {
+  --muted: color-mix(in srgb, var(--text) 80%, var(--bg));
+  --muted-2: color-mix(in srgb, var(--text) 68%, var(--bg));
+  text-shadow:
+    0 1px 2px color-mix(in srgb, var(--bg) 92%, transparent),
+    0 0 18px color-mix(in srgb, var(--bg) 78%, transparent);
+}
+html.dark .profile-page[data-has-bg="true"] {
+  --muted: color-mix(in srgb, var(--text) 82%, var(--bg));
+  --muted-2: color-mix(in srgb, var(--text) 70%, var(--bg));
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.82),
+    0 0 18px rgba(0, 0, 0, 0.66);
+}
