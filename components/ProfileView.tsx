@@ -677,6 +677,23 @@ export function ProfileView({
           </section>
         )}
 
+        {/* Nothing public yet: say so plainly instead of leaving a gap where
+            the pinned proofs would be. */}
+        {!isOwner && proofs.length === 0 && (
+          <section className="px-4">
+            <div
+              className="rounded-2xl border border-dashed px-4 py-3 text-center"
+              style={{ borderColor: "#dfc5a6", background: "color-mix(in srgb, var(--panel) 88%, transparent)" }}
+            >
+              <p className="text-[12px] font-semibold">No public proofs yet</p>
+              <p className="mt-1 text-[11.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
+                {profile.name || `@${profile.username}`} keeps their proofs private for now. Follow them and
+                they will show up here when one is opened up.
+              </p>
+            </div>
+          </section>
+        )}
+
         {/* --------------------------------------------------------- pinned */}
         {pinned.length > 0 && (
           <section>

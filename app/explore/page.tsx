@@ -104,9 +104,14 @@ export default function ExplorePage() {
             <span className="count">{people.length}</span>
           </div>
           {people.length === 0 ? (
-            <p className="px-4 text-[11.5px]" style={{ color: "var(--muted)" }}>
-              {searching ? "No person matches that." : "No public profiles yet."}
-            </p>
+            <div className="px-4">
+              <div
+                className="rounded-2xl border border-dashed px-4 py-3 text-center"
+                style={{ borderColor: "#dfc5a6", background: "color-mix(in srgb, var(--panel) 88%, transparent)" }}
+              >
+                <p className="text-[12px] font-semibold">{searching ? "No person matches that" : "No public profiles yet"}</p>
+              </div>
+            </div>
           ) : (
             <div className="row">
               {people.map((person) => (
@@ -141,9 +146,21 @@ export default function ExplorePage() {
             <span className="count">{proofs.length}</span>
           </div>
           {proofs.length === 0 ? (
-            <p className="px-4 text-[11.5px]" style={{ color: "var(--muted)" }}>
-              {searching ? "No proof matches that." : "No public proofs yet."}
-            </p>
+            <div className="px-4">
+              <div
+                className="rounded-2xl border border-dashed px-4 py-4 text-center"
+                style={{ borderColor: "#dfc5a6", background: "color-mix(in srgb, var(--panel) 88%, transparent)" }}
+              >
+                <p className="text-[12px] font-semibold">
+                  {searching ? "No proof matches that" : "Nothing public yet"}
+                </p>
+                <p className="mt-1 text-[11.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
+                  {searching
+                    ? "Try another word, or clear the search."
+                    : "Proofs land here when someone makes one public. Nothing is missing."}
+                </p>
+              </div>
+            </div>
           ) : (
             <div className="grid grid-cols-2 gap-3 px-4 md:grid-cols-4 lg:grid-cols-5">
               {proofs.map((proof) => (
