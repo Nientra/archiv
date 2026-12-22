@@ -18,7 +18,7 @@ import { compressPhoto } from "@/lib/image";
 import { todayIso } from "@/lib/format";
 import * as store from "@/lib/store";
 import { verifyCertificate, verifyGithub, verifyLeetcode } from "@/lib/verify";
-import type { Folder, Verification } from "@/lib/types";
+import type { Folder, Section, Verification } from "@/lib/types";
 import { VerificationBadge } from "./Badge";
 import { ErrorLine, FolderSheet } from "./Sheets";
 
@@ -27,10 +27,12 @@ type SourceKey = "github" | "leetcode" | "certificate";
 export function AddProofForm({
   userId,
   folders,
+  sections,
   onFoldersChanged,
 }: {
   userId: string;
   folders: Folder[];
+  sections: Section[];
   onFoldersChanged: () => Promise<void>;
 }) {
   const router = useRouter();
@@ -39,7 +41,11 @@ export function AddProofForm({
   const [date, setDate] = useState(todayIso());
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [folderId, setFolderId] = useState<string | null>(folders[0]?.id ?? null);
+  const [sectionId, setSectionId] = useState<string | null>(sections[0]?.id ?? null);
+  const [newSection, setNewSection] = useState(false);
+  const [newSectionName, setNewSectionName] = useState("");
+  const [sectionBusy, setSectionBusy] = useState(false);
+  const [folderId, setFolderId] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<"private" | "public">("private");
   const [verification, setVerification] = useState<Verification>({ status: "self" });
   const [linkUrl, setLinkUrl] = useState("");
@@ -60,12 +66,24 @@ export function AddProofForm({
   // photo + caption + folder + visibility, like Instagram or LinkedIn.
   const [verifyOpen, setVerifyOpen] = useState(false);
 
-  // Folders arrive asynchronously: pick the first one once they exist, and drop
-  // a selection that no longer points at a real folder.
+  // The hierarchy is section -> folder -> proof, and both levels are chosen
+  // here. Sections and folders arrive asynchronously, so default the section to
+  // the first one and the folder to the first folder inside that section.
+  const sectionFolders = folders.filter((f) => f.sectionId === sectionId);
+  const activeSection = sections.find((s) => s.id === sectionId) ?? null;
+
   useEffect(() => {
-    if (folders.length === 0) return;
-    if (!folderId || !folders.some((f) => f.id === folderId)) setFolderId(folders[0].id);
-  }, [folders, folderId]);
+    if (sections.length === 0) return;
+    if (!sectionId || !sections.some((s) => s.id === sectionId)) setSectionId(sections[0].id);
+  }, [sections, sectionId]);
+
+  useEffect(() => {
+    if (sectionFolders.length === 0) {
+      if (folderId) setFolderId(null);
+      return;
+    }
+    if (!folderId || !sectionFolders.some((f) => f.id === folderId)) setFolderId(sectionFolders[0].id);
+  }, [folders, sectionId]);
 
   async function fetchGithub() {
     setFetching("github");
@@ -183,6 +201,24 @@ export function AddProofForm({
 
   const activeFolder = folders.find((f) => f.id === folderId) ?? null;
 
+  async function createSection() {
+    const title = newSectionName.trim();
+    if (!title) return;
+    setSectionBusy(true);
+    setError("");
+    try {
+      const created = await store.addSection(userId, title, "private");
+      await onFoldersChanged();
+      setSectionId(created.id);
+      setNewSection(false);
+      setNewSectionName("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create the section.");
+    } finally {
+      setSectionBusy(false);
+    }
+  }
+
   return (
     <form onSubmit={save} className="space-y-4 px-4 pt-3">
       {/* photo first — like Instagram: photo + caption, done */}
@@ -259,11 +295,76 @@ export function AddProofForm({
         />
       </section>
 
+      {/* section */}
+      <section>
+        <p className="label mb-2">Section</p>
+        <div className="flex flex-wrap gap-2">
+          {sections.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setSectionId(s.id)}
+              aria-pressed={sectionId === s.id}
+              className={`chip ${sectionId === s.id ? "" : "neutral"}`}
+              style={sectionId === s.id ? { background: "linear-gradient(100deg,#f6a97a,#e07a3f)", color: "#fffdf8" } : undefined}
+            >
+              {s.title}
+            </button>
+          ))}
+          <button type="button" className="chip add" onClick={() => setNewSection(true)}>
+            + New section
+          </button>
+        </div>
+        {newSection && (
+          <div className="mt-2 flex items-center gap-2">
+            <input
+              className="field"
+              value={newSectionName}
+              onChange={(e) => setNewSectionName(e.target.value)}
+              placeholder="Section name, e.g. Placements"
+              maxLength={40}
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void createSection();
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => void createSection()}
+              disabled={sectionBusy || !newSectionName.trim()}
+            >
+              {sectionBusy ? <Loader2 size={13} className="animate-spin" /> : "Add"}
+            </button>
+            <button
+              type="button"
+              className="rounded-full p-1.5"
+              style={{ color: "var(--muted)" }}
+              aria-label="Cancel new section"
+              onClick={() => {
+                setNewSection(false);
+                setNewSectionName("");
+              }}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+        {sections.length === 0 && (
+          <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>
+            No sections yet. Create the first one here and it is selected for this proof.
+          </p>
+        )}
+      </section>
+
       {/* folder */}
       <section>
         <p className="label mb-2">Folder</p>
         <div className="flex flex-wrap gap-2">
-          {folders.map((f) => (
+          {sectionFolders.map((f) => (
             <button
               key={f.id}
               type="button"
@@ -279,9 +380,11 @@ export function AddProofForm({
             + New folder
           </button>
         </div>
-        {folders.length === 0 && (
+        {sectionFolders.length === 0 && (
           <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>
-            A proof needs a folder. Create one here and it lands in this form.
+            {activeSection
+              ? `No folders in ${activeSection.title} yet. Make the first one here and it lands in this form.`
+              : "A proof needs a folder. Create one here and it lands in this form."}
           </p>
         )}
       </section>
@@ -440,14 +543,18 @@ export function AddProofForm({
         {saving ? "Saving…" : "Save proof"}
       </button>
       <p className="mono pb-2 text-center text-[9.5px]" style={{ color: "var(--muted-2)" }}>
-        {activeFolder ? `goes to ${activeFolder.name}` : "no folder yet"} · {date} · {visibility}
+        {activeFolder
+          ? `goes to ${activeSection ? `${activeSection.title} › ` : ""}${activeFolder.name}`
+          : activeSection
+            ? `in ${activeSection.title} · no folder yet`
+            : "no section yet"} · {date} · {visibility}
       </p>
 
       {folderSheet && (
         <FolderSheet
           onClose={() => setFolderSheet(false)}
           onSave={async (name, color) => {
-            const created = await store.addFolder(userId, name, color);
+            const created = await store.addFolder(userId, name, color, sectionId);
             await onFoldersChanged();
             setFolderId(created.id);
           }}

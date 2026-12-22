@@ -40,7 +40,12 @@ export default function AddPage() {
           <Loader2 className="animate-spin" size={20} style={{ color: "var(--muted)" }} />
         </div>
       ) : session.userId ? (
-        <AddProofForm userId={session.userId} folders={bundle?.folders ?? []} onFoldersChanged={refresh} />
+        <AddProofForm
+          userId={session.userId}
+          folders={bundle?.folders ?? []}
+          sections={bundle?.sections ?? []}
+          onFoldersChanged={refresh}
+        />
       ) : null}
     </>
   );
