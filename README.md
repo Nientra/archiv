@@ -1,21 +1,31 @@
-# Archiv — Your learning, archived.
+# Archiv — your learning, archived.
 
-A folder-first learning portfolio. Show what you're learning, day by day, as
-permanent, organised proof — not as posts buried in a feed.
+A folder-first learning portfolio. You show what you are learning as permanent,
+organised proof, and every proof says where it came from.
 
 - **Folders, not a feed.** Your learning lives in folders you name yourself
-  (Hacking, Japanese, AI & Data Science, …). A visitor sees the folders,
-  their counts and dates, and opens one to see its proofs.
-- **Proof cards.** Every day you can add a proof: a photo, what you learned,
-  and links that prove it (repo, write-up, video, certificate page). Proofs
-  are grouped by month inside a folder, can be pinned, searched and sorted.
-- **Sections.** Reorderable sections on your profile — Projects,
-  Achievements, Skills, Learnings, whatever you create.
-- **Public profiles by username.** Anyone can view a profile; only the owner
-  can edit it. Visitors can follow and share.
-- **No gamification.** No streak, no XP, no levels, no flames, no
-  badges-as-game. The only progress shown is a "Current Goal" card you set
-  yourself (for example: JLPT N4, 68% there).
+  (Hacking, Japanese, AI & Data Science, …). A visitor sees the folders, their
+  counts and dates, and opens one to see its proofs.
+- **Proofs with a source.** Each proof carries a photo, what you learned, and
+  links. A proof is either **Verified** — checked server-side against the
+  source it names (a public GitHub repo, a public LeetCode profile) — or
+  **Self-attested**. Nothing is shown as verified without a fetched source.
+  A proof page keeps the verification ledger: what was fetched, from which
+  URL, and when.
+- **Visibility per proof.** Proofs are private by default. You choose which
+  ones are public, and only public proofs (and their photos) are visible to
+  anyone but you.
+- **Sections.** Reorderable sections on your profile — Projects, Achievements,
+  Skills, whatever you create. Pinned proofs sit first.
+- **Public profile by username.** `/u/<username>` is the shareable profile.
+  Only the owner can edit it.
+- **No gamification.** No streak, no XP, no levels. The only progress shown is
+  a "Current Goal" card you set yourself.
+
+## Stack
+
+Next.js 14 (App Router) · React 18 · Tailwind · Supabase (Postgres, Auth,
+Storage) · no other services.
 
 ## Run locally
 
@@ -26,124 +36,84 @@ npm run dev
 
 Open http://localhost:3000.
 
-**Demo mode works with no keys at all.** If no Supabase credentials are
-set, the app runs in demo mode and saves everything to the browser's
-localStorage. You can add folders, proofs and sections and they persist on
-your machine. Nothing leaves your browser.
+**Demo mode needs no keys.** With no Supabase environment variables the app
+runs on `localStorage`: you can create folders, sections and proofs and they
+persist in that browser. Nothing leaves it. Demo mode starts empty — there is
+no seed content, so nothing on screen ever looks like a record that is not
+yours.
 
-## Set up Supabase (real saving)
+## Set up Supabase
 
 1. Create a project at https://supabase.com/dashboard.
-2. In the Supabase dashboard, open the **SQL Editor** and run the whole of
-   `supabase/schema.sql`. It creates the tables (`profiles`, `folders`,
-   `sections`, `section_cards`, `proofs`, `follows`), indexes, and Row Level
-   Security policies (public read, owner-only write).
-3. Create the **`proof-photos`** storage bucket:
-   - Either run the commented storage block at the bottom of
-     `supabase/schema.sql` in the SQL Editor,
-   - or create it in the dashboard under **Storage** and mark it **public**.
-   Without the bucket, photo uploads return `null` and proofs save without
-   a photo.
-4. Copy your project's URL and anon key from **Project Settings → API** into
-   a `.env.local` file in the project root:
+2. Open the **SQL Editor** and run the whole of `supabase/schema.sql`. It
+   creates the tables (`profiles`, `folders`, `sections`, `section_cards`,
+   `proofs`, `follows`), the `public_profiles` view, indexes, Row Level
+   Security policies, the `proof-photos` storage bucket and its per-user
+   object policies.
+3. Copy the project URL and the **publishable / anon** key from
+   **Project Settings → API** into `.env.local`:
 
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-publishable-key
    NEXT_PUBLIC_APP_URL=http://localhost:3000
    ```
 
-5. Restart `npm run dev`.
+4. Restart `npm run dev`.
 
-### Seed data
-
-The commented seed section at the bottom of `supabase/schema.sql` inserts
-the demo profile (Subash, Coimbatore, India) with his real folders and
-sections. Run it manually if you want the same starting content in
-Supabase that the demo mode ships with. Everything in it is a verified
-real fact — his degree (B.Tech AI & Data Science, VSB College of
-Engineering Technical Campus), his startup Nientra
-("Work Less. Win More.", https://nientra.xyz), his real projects
-(TrackMe — a live free Android app — MockMentor, DSA Quest, ReconTriage),
-and Nientra's acceptance into the NVIDIA Inception Program (Dec 2026).
-The goal "JLPT N4" at 68% is an editable sample, not an exam score — no
-certificate, score, or credential is claimed anywhere.
-
-## Demo mode vs Supabase mode
-
-The switch is automatic, based on environment variables:
-
-| Env vars present? | Mode | Where data lives |
-| --- | --- | --- |
-| No (`NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` unset) | Demo | Browser localStorage |
-| Yes | Supabase | Your Supabase project |
-
-`lib/supabase.ts` exposes `isSupabaseConfigured()` so the front-end can
-tell which mode it is in. In demo mode every Supabase call is safe: reads
-return `null` / empty arrays and writes throw a clear
-`Error('Supabase not configured')`, so the front-end falls back to the
-local demo store.
+Sign-in is an email link (Supabase Auth). A profile row is created on first
+sign-in by a database trigger, with a generated unique username.
 
 ## Deploy to Vercel
 
-1. Push the repo to GitHub.
-2. In Vercel, **Import Project** and select the repo.
-3. Set the same environment variables as in `.env.local`:
-   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-   `NEXT_PUBLIC_APP_URL` (set this to your deployed URL, e.g.
-   `https://archiv.vercel.app`).
-4. Deploy. No build settings need changing — the defaults for a Next.js
-   app apply.
+1. Import the repo in Vercel.
+2. Set the same three environment variables. `NEXT_PUBLIC_APP_URL` must be the
+   deployed origin, because it is used for share and Open Graph links.
+3. Deploy. Defaults for a Next.js app apply; no build settings need changing.
 
-Without the Supabase variables, a Vercel deployment still works: it runs
-in demo mode (each visitor gets their own localStorage data).
+With the Supabase variables unset, a deployment still works in demo mode.
 
 ## Project structure
 
 ```
 archiv/
-├── app/                  # Next.js App Router pages (front-end scaffold)
-├── components/           # UI components
+├── app/
+│   ├── page.tsx              # your own profile / sign-in gate
+│   ├── u/[username]/         # public profile
+│   ├── p/[id]/               # proof page + verification ledger
+│   ├── add/                  # add a proof
+│   ├── folders/[id]/         # one folder
+│   ├── skills/, days/        # skills tiles, calendar of proof days
+│   ├── signin/, auth/callback/
+│   └── api/verify/           # github, leetcode — server-side fetches
+├── components/               # ProfileView, ProofCard, AddProofForm, Chrome …
 ├── lib/
-│   ├── supabase.ts       # Supabase client + data layer (this backend layer)
-│   ├── seed.ts           # Demo seed data (real facts only)
-│   └── store.ts          # Demo-mode localStorage store
-├── supabase/
-│   └── schema.sql        # Full Postgres schema, RLS policies, seed SQL
-├── package.json
-└── README.md
+│   ├── supabase.ts           # Supabase backend
+│   ├── demo.ts               # localStorage backend (same interface)
+│   ├── store.ts              # backend switch
+│   ├── verify.ts             # client helpers for the verify endpoints
+│   ├── image.ts              # photo compression, with explicit errors
+│   └── types.ts
+└── supabase/schema.sql       # tables, RLS, storage policies. No seed data.
 ```
 
-### Data layer (`lib/supabase.ts`)
+## Security model
 
-- `supabase` — the client, or `null` when env vars are unset.
-- `isSupabaseConfigured()` — `true` when Supabase is wired up.
-- Types defined locally (no dependency on `lib/types.ts`): `Profile`,
-  `Folder`, `Section`, `SectionCard`, `ProofLink`, `Proof`. Database
-  snake_case columns are mapped to camelCase fields
-  (`avatar_url` → `avatarUrl`, `goal_progress` → `goalProgress`, …).
-- Data API: `getProfile`, `getFolders`, `addFolder`, `renameFolder`,
-  `deleteFolder`, `getSections`, `getSectionCards`, `addSectionCard`,
-  `updateSectionCard`, `deleteSectionCard`, `moveSectionCard`, `getProofs`,
-  `addProof`, `updateProof`, `deleteProof`, `togglePin`, `getPostedDays`,
-  `isFollowing`, `toggleFollow`.
-- `uploadProofPhoto(file)` — uploads to the `proof-photos` bucket and
-  returns the public URL, or `null` when Supabase is not configured.
+- Row Level Security is on for every table. No table holding account data is
+  world-readable: public fields go through the `public_profiles` view.
+- A proof is readable by its owner only until `visibility` is set to `public`.
+  The read policy enforces that, so a private proof cannot be fetched with the
+  public key, even if its id is known.
+- Writes are owner-only: every write policy checks `auth.uid()` against the
+  owning row.
+- `follows` is not world-readable; you can see your own follow rows.
+- Storage objects live under `<uid>/…` and only that user can insert,
+  overwrite or delete them. The bucket is public so a public proof's photo can
+  be displayed, but objects cannot be listed by strangers.
+- Verification fetches happen on the server (`app/api/verify/*`) against
+  public sources only, with no user token.
 
-### Security model
+## Status
 
-Row Level Security is enabled on every table. Anyone (including anonymous
-visitors) can read — a portfolio is meant to be viewed. Writes are
-restricted to the owning user: the app maps the Supabase auth user id to
-`profiles.id` on signup, and every write policy checks
-`auth.uid()` against the owning profile id. Photo uploads require a
-signed-in user; photo reads are public.
-
-## What still needs you
-
-- **Your own Supabase project + keys** — create the project, run the
-  schema, create the `proof-photos` bucket, and paste the URL + anon key
-  into `.env.local` (locally) and into Vercel (for deployment).
-- **A Vercel account** if you want it hosted (free tier is enough).
-- Nothing else. The app is not deployed or live anywhere yet — do not
-  treat any URL as live until you have deployed it yourself.
+Deployed on Vercel (Hobby) against a Supabase free-plan project. Free-tier
+limits apply on both sides.
