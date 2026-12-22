@@ -55,7 +55,7 @@ export default function SignInPage() {
           <ShieldCheck size={22} style={{ color: "var(--accent)" }} />
           <h1 className="serif mt-3 text-2xl font-semibold">Sign in to Archiv</h1>
           <p className="mt-2 text-[12.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
-            Use your username and password, or have a link emailed to you. Only you can write to your profile.
+            One field for your username or email, one for your password. Only you can write to your profile.
           </p>
 
           {demo ? (
@@ -69,27 +69,6 @@ export default function SignInPage() {
             </div>
           ) : (
             <>
-              <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl p-1" style={{ background: "var(--panel-2)" }}>
-                {(["password", "link"] as Mode[]).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => {
-                      setMode(m);
-                      setError("");
-                    }}
-                    className="rounded-lg py-1.5 text-[12px] font-semibold transition"
-                    style={
-                      mode === m
-                        ? { background: "var(--panel)", color: "var(--ink)", boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
-                        : { color: "var(--muted)" }
-                    }
-                  >
-                    {m === "password" ? "Password" : "Email link"}
-                  </button>
-                ))}
-              </div>
-
               {mode === "password" ? (
                 <form onSubmit={submitPassword} className="mt-4">
                   <label className="label">Username or email</label>
@@ -101,8 +80,9 @@ export default function SignInPage() {
                       required
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
-                      placeholder="mksubash"
+                      placeholder="mksubash or you@example.com"
                       autoComplete="username"
+                      autoFocus
                     />
                   </div>
                   <label className="label mt-3 block">Password</label>
@@ -134,6 +114,17 @@ export default function SignInPage() {
                       Create an account
                     </Link>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("link");
+                      setError("");
+                    }}
+                    className="mt-3 w-full text-center text-[11.5px] underline-offset-2 hover:underline"
+                    style={{ color: "var(--muted)" }}
+                  >
+                    No password? Email me a sign-in link instead
+                  </button>
                 </form>
               ) : sent ? (
                 <div className="mt-4 rounded-xl px-3 py-3 text-[12px] leading-relaxed" style={{ background: "var(--sage-bg)", color: "var(--sage-ink)" }}>
@@ -164,9 +155,16 @@ export default function SignInPage() {
                     Send the link
                   </button>
                   <div className="mt-3 flex items-center justify-between text-[11.5px]">
-                    <Link href="/reset" style={{ color: "var(--muted)" }}>
-                      Forgot your password?
-                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode("password");
+                        setError("");
+                      }}
+                      style={{ color: "var(--muted)" }}
+                    >
+                      Back to password
+                    </button>
                     <Link href="/signup" className="font-semibold" style={{ color: "var(--accent-deep)" }}>
                       Create an account
                     </Link>
