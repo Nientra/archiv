@@ -900,3 +900,54 @@ body {
   --muted: color-mix(in srgb, var(--text) 80%, var(--bg));
   --muted-2: color-mix(in srgb, var(--text) 70%, var(--bg));
 }
+
+/* ------------------------------------------------- no milky layer, on purpose
+   His call: the background photo shows through everything on the profile, so
+   no panel carries a fill, a tint or a blur any more. Type holds itself with
+   weight, size and a soft halo instead of a surface, and only real images (the
+   banner, the avatar, poster thumbnails) keep their own edges. */
+.profile-page[data-has-bg="true"] .profile-body {
+  background: none;
+}
+.profile-page[data-has-bg="true"] .banner {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+.profile-page[data-has-bg="true"] .card,
+.profile-page[data-has-bg="true"] .glass {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: color-mix(in srgb, currentColor 20%, transparent);
+  box-shadow: none;
+}
+.profile-page[data-has-bg="true"] .chip.add,
+.profile-page[data-has-bg="true"] .day-pill,
+.profile-page[data-has-bg="true"] .day-proof,
+.profile-page[data-has-bg="true"] .person-card,
+.profile-page[data-has-bg="true"] .head-btn,
+.profile-page[data-has-bg="true"] .head-add {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: color-mix(in srgb, currentColor 24%, transparent);
+}
+/* The halo. Light ink gets a light halo, dark ink a dark one, so the type keeps
+   its edge over sky, cloud and sunset without a box behind it. */
+.profile-page[data-has-bg="true"] {
+  text-shadow:
+    0 1px 2px color-mix(in srgb, var(--bg) 85%, transparent),
+    0 0 16px color-mix(in srgb, var(--bg) 60%, transparent);
+}
+html.dark .profile-page[data-has-bg="true"] {
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.72),
+    0 0 16px rgba(0, 0, 0, 0.55);
+}
+/* Real images keep their own edges, not the type halo. */
+.profile-page[data-has-bg="true"] img {
+  text-shadow: none;
+}
