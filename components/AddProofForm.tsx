@@ -77,6 +77,19 @@ export function AddProofForm({
     if (!sectionId || !sections.some((s) => s.id === sectionId)) setSectionId(sections[0].id);
   }, [sections, sectionId]);
 
+  // Entry points on the profile link here with the section already chosen
+  // (/add?section=<id>), so the plus on a section header opens this same form.
+  useEffect(() => {
+    if (typeof window === "undefined" || sections.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    const wanted = params.get("section");
+    if (wanted && sections.some((s) => s.id === wanted)) {
+      setSectionId(wanted);
+      const wantedFolder = params.get("folder");
+      if (wantedFolder && folders.some((f) => f.id === wantedFolder)) setFolderId(wantedFolder);
+    }
+  }, [sections.length]);
+
   useEffect(() => {
     if (sectionFolders.length === 0) {
       if (folderId) setFolderId(null);
@@ -169,6 +182,15 @@ export function AddProofForm({
     e.preventDefault();
     if (!title.trim()) {
       setError("Give the proof a title — one line about what you did.");
+      return;
+    }
+    // A proof always lives in a folder: section alone is not a place for it.
+    if (!folderId) {
+      setError(
+        activeSection
+          ? `A proof lives in a folder — make the first one in ${activeSection.title} above.`
+          : "A proof lives in a folder — choose a section and make a folder first.",
+      );
       return;
     }
     setSaving(true);

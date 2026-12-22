@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Camera,
   Check,
@@ -28,8 +29,7 @@ import {
   Youtube,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { initials, plural, safeHref, todayIso } from "@/lib/format";
-import { compressPhoto } from "@/lib/image";
+import { initials, plural, safeHref } from "@/lib/format";
 import * as store from "@/lib/store";
 import { loadStarterContent } from "@/lib/starter";
 import { signOut } from "@/lib/supabase";
@@ -136,8 +136,10 @@ export function ProfileView({
   const links = profile.links ?? [];
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   const [busy, setBusy] = useState("");
-  const [uploading, setUploading] = useState("");
-  const uploadInputs = useRef<Record<string, HTMLInputElement | null>>({});
+  // Adding a proof always goes through the one sheet at /add, which carries the
+  // title, note, section and folder. A photo dropped on a section no longer
+  // becomes a nameless, folder-less proof behind his back.
+  const router = useRouter();
   const [error, setError] = useState("");
   const [followBusy, setFollowBusy] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -198,33 +200,6 @@ export function ProfileView({
   // Upload straight from a section row: the photo becomes a private proof in
   // that section's first folder, and a folder is created for it if the section
   // has none yet. No card in between.
-  async function directUpload(section: Section, file: File) {
-    setUploading(section.id);
-    setError("");
-    try {
-      const photo = await compressPhoto(file);
-      const photoUrl = await store.uploadPhoto(profile.id, photo);
-      const title = file.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").slice(0, 60) || "Untitled proof";
-      await store.addProof(profile.id, {
-        folderId: null,
-        sectionId: section.id,
-        title,
-        description: "",
-        photoUrl,
-        links: [],
-        date: todayIso(),
-        pinned: false,
-        visibility: "private",
-        verification: { status: "self" },
-      });
-      await onChange();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "That photo could not be saved.");
-    } finally {
-      setUploading("");
-    }
-  }
-
   const byFolder = useMemo(() => {
     const map = new Map<string, { proofs: number; verified: number }>();
     for (const folder of folders) map.set(folder.id, { proofs: 0, verified: 0 });
@@ -758,7 +733,7 @@ export function ProfileView({
                       label={`Add to ${section.title}`}
                       items={[
                         { label: "Folder", onClick: () => setSheet({ kind: "folder", section }) },
-                        { label: "Post", onClick: () => uploadInputs.current[section.id]?.click() },
+                        { label: "Post", onClick: () => router.push(`/add?section=${section.id}`) },
                         { label: "Card", onClick: () => setSheet({ kind: "card", section }) },
                       ]}
                     />
@@ -793,27 +768,6 @@ export function ProfileView({
                   </p>
                 )}
               </div>
-              {isOwner && (
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  aria-label={`Upload a photo to ${section.title}`}
-                  ref={(el) => {
-                    uploadInputs.current[section.id] = el;
-                  }}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (file) void directUpload(section, file);
-                  }}
-                />
-              )}
-              {uploading === section.id && (
-                <p className="mono px-4 pt-1 text-[10px]" style={{ color: "var(--muted-2)" }}>
-                  Posting…
-                </p>
-              )}
             </section>
           );
         })}

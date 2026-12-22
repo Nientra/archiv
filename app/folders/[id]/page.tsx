@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { useMemo, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
@@ -9,8 +9,7 @@ import { ProofCard } from "@/components/ProofCard";
 import { FolderCard } from "@/components/Cards";
 import { AddChip } from "@/components/Badge";
 import { FolderSheet, ErrorLine } from "@/components/Sheets";
-import { compressPhoto } from "@/lib/image";
-import { monthHeading, todayIso } from "@/lib/format";
+import { monthHeading } from "@/lib/format";
 import * as store from "@/lib/store";
 import { useBundle, useSession } from "@/lib/useArchiv";
 import type { Folder } from "@/lib/types";
@@ -29,11 +28,9 @@ export default function FolderPage() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("newest");
   const [sheet, setSheet] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const uploadInput = useRef<HTMLInputElement | null>(null);
 
   const folder = bundle?.folders.find((f) => f.id === folderId) ?? null;
   const isOwner = Boolean(bundle && session.userId && bundle.profile.id === session.userId);
@@ -87,35 +84,7 @@ export default function FolderPage() {
     return [...map.entries()];
   }, [proofs]);
 
-  // A post straight into this folder, no card in between.
-  async function post(file: File) {
-    if (!bundle || !folder) return;
-    setUploading(true);
-    setError("");
-    try {
-      const photo = await compressPhoto(file);
-      const photoUrl = await store.uploadPhoto(bundle.profile.id, photo);
-      const title =
-        file.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").slice(0, 60) || "Untitled proof";
-      await store.addProof(bundle.profile.id, {
-        folderId: folder.id,
-        sectionId: folder.sectionId,
-        title,
-        description: "",
-        photoUrl,
-        links: [],
-        date: todayIso(),
-        pinned: false,
-        visibility: "private",
-        verification: { status: "self" },
-      });
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "That photo could not be saved.");
-    } finally {
-      setUploading(false);
-    }
-  }
+  const router = useRouter();
 
   if (loading && !bundle) {
     return (
@@ -268,23 +237,11 @@ export default function FolderPage() {
             {isOwner && <AddChip label="Folder" height={136} onClick={() => setSheet(true)} />}
             {isOwner && (
               <AddChip
-                label={uploading ? "Posting…" : "Post"}
+                label="Post"
                 height={136}
-                onClick={() => uploadInput.current?.click()}
-              />
-            )}
-            {isOwner && (
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                aria-label={`Upload a photo to ${folder.name}`}
-                ref={uploadInput}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (file) void post(file);
-                }}
+                onClick={() =>
+                  router.push(`/add?section=${folder.sectionId ?? ""}&folder=${folder.id}`)
+                }
               />
             )}
           </div>
