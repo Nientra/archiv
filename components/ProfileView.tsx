@@ -578,11 +578,6 @@ export function ProfileView({
                   {profile.goalTitle ? `${Math.round(profile.goalProgress)}%` : "—"}
                 </div>
                 <div className="label mt-1 whitespace-nowrap">Goal</div>
-                {profile.goalTitle && (
-                  <div className="mt-0.5 truncate text-[10px]" style={{ color: "var(--muted)" }}>
-                    {profile.goalTitle}
-                  </div>
-                )}
               </div>
             </div>
 
