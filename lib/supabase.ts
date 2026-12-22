@@ -105,6 +105,8 @@ function mapProfile(row: Row): Profile {
 function mapFolder(row: Row): Folder {
   return {
     id: str(row.id),
+    sectionId: (row.section_id as string | null) ?? null,
+    parentId: (row.parent_id as string | null) ?? null,
     name: str(row.name),
     color: str(row.color) || "#e07a3f",
     order: typeof row.order === "number" ? row.order : 0,
@@ -114,6 +116,7 @@ function mapFolder(row: Row): Folder {
 function mapSection(row: Row): Section {
   return {
     id: str(row.id),
+    visibility: (row.visibility as Visibility) === "public" ? "public" : "private",
     title: str(row.title),
     order: typeof row.order === "number" ? row.order : 0,
     accent: str(row.accent) || "sage",
@@ -152,6 +155,7 @@ function mapProof(row: Row): Proof {
   return {
     id: str(row.id),
     folderId: (row.folder_id as string | null) ?? null,
+    sectionId: (row.section_id as string | null) ?? null,
     title: str(row.title),
     description: str(row.description),
     photoUrl: (row.photo_url as string | null) ?? null,
@@ -292,7 +296,13 @@ export async function updateProfile(userId: string, patch: Partial<Profile>): Pr
 
 // ---------------------------------------------------------------- folders
 
-export async function addFolder(userId: string, name: string, color?: string): Promise<Folder> {
+export async function addFolder(
+  userId: string,
+  name: string,
+  color?: string,
+  sectionId?: string | null,
+  parentId?: string | null,
+): Promise<Folder> {
   const db = client();
   const { count } = await db
     .from("folders")
@@ -300,7 +310,14 @@ export async function addFolder(userId: string, name: string, color?: string): P
     .eq("owner_id", userId);
   const { data, error } = await db
     .from("folders")
-    .insert({ owner_id: userId, name: name.trim(), color: color ?? "#e07a3f", order: count ?? 0 })
+    .insert({
+      owner_id: userId,
+      name: name.trim(),
+      color: color ?? "#e07a3f",
+      order: count ?? 0,
+      section_id: sectionId ?? null,
+      parent_id: parentId ?? null,
+    })
     .select()
     .single();
   if (error) throw new Error(error.message);
@@ -323,7 +340,11 @@ export async function deleteFolder(id: string): Promise<void> {
 
 // --------------------------------------------------------------- sections
 
-export async function addSection(userId: string, title: string): Promise<Section> {
+export async function addSection(
+  userId: string,
+  title: string,
+  visibility: Visibility = "private",
+): Promise<Section> {
   const db = client();
   const { count } = await db
     .from("sections")
@@ -333,7 +354,7 @@ export async function addSection(userId: string, title: string): Promise<Section
   const accent = palette[(count ?? 0) % palette.length];
   const { data, error } = await db
     .from("sections")
-    .insert({ owner_id: userId, title: title.trim(), order: count ?? 0, accent })
+    .insert({ owner_id: userId, title: title.trim(), order: count ?? 0, accent, visibility })
     .select()
     .single();
   if (error) throw new Error(error.message);
@@ -345,6 +366,7 @@ export async function updateSection(id: string, patch: Partial<Section>): Promis
   if (patch.title !== undefined) dbPatch.title = patch.title;
   if (patch.order !== undefined) dbPatch.order = patch.order;
   if (patch.accent !== undefined) dbPatch.accent = patch.accent;
+  if (patch.visibility !== undefined) dbPatch.visibility = patch.visibility;
   const { error } = await client().from("sections").update(dbPatch).eq("id", id);
   if (error) throw new Error(error.message);
 }
@@ -431,6 +453,7 @@ export async function addProof(userId: string, input: ProofInput): Promise<Proof
       title: input.title.trim(),
       description: input.description?.trim() ?? "",
       photo_url: input.photoUrl ?? null,
+      section_id: input.sectionId ?? null,
       links: input.links ?? [],
       date: input.date,
       pinned: input.pinned ?? false,

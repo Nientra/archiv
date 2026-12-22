@@ -1,13 +1,18 @@
 "use client";
 
-import { ImageOff, Link2, Lock, Pin } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bookmark, Heart, ImageOff, Lock, MessageCircle, Pin } from "lucide-react";
 import { shortDate } from "@/lib/format";
+import { isLiked, isSaved, toggle } from "@/lib/reactions";
 import type { Proof } from "@/lib/types";
 import { VerificationBadge } from "./Badge";
 
+// A post reads top to bottom the way a social post does: who posted it, the
+// photo, the actions, then what they said. The chrome stays Archiv's own.
 export function ProofCard({
   proof,
   folderName,
+  author,
   onOpen,
   width = 176,
   fluid = false,
@@ -15,14 +20,62 @@ export function ProofCard({
 }: {
   proof: Proof;
   folderName?: string;
+  author?: { name: string; username: string };
   onOpen?: (proof: Proof) => void;
   width?: number;
   fluid?: boolean;
   hidePinChip?: boolean;
 }) {
+  const [liked, setLiked] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setLiked(isLiked(proof.id));
+    setSaved(isSaved(proof.id));
+  }, [proof.id]);
+
+  function act(kind: "liked" | "saved", event: React.MouseEvent) {
+    event.stopPropagation();
+    event.preventDefault();
+    const next = toggle(kind, proof.id);
+    if (kind === "liked") setLiked(next);
+    else setSaved(next);
+  }
+
   const inner = (
     <>
-      <div className="relative" style={{ height: 104 }}>
+      {/* author row */}
+      <div className="flex items-center gap-2 px-[10px] pb-[7px] pt-[9px]">
+        <span
+          className="flex h-[22px] w-[22px] items-center justify-center rounded-full text-[9px] font-bold"
+          style={{ background: "var(--peach)", color: "var(--accent-deep)" }}
+        >
+          {(author?.name || "A").trim().charAt(0).toUpperCase()}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[10.5px] font-semibold leading-tight">
+            {author?.name || "You"}
+          </span>
+          <span className="mono block truncate text-[8.5px] leading-tight" style={{ color: "var(--muted-2)" }}>
+            {author?.username ? `@${author.username}` : ""}
+            {author?.username ? " · " : ""}
+            {shortDate(proof.date)}
+          </span>
+        </span>
+        {proof.pinned && !hidePinChip && (
+          <span className="flex items-center gap-0.5 text-[8.5px] font-bold" style={{ color: "#a8761f" }}>
+            <Pin size={8} /> Pinned
+          </span>
+        )}
+        {proof.visibility === "private" && (
+          <span title="Only you can see this post" style={{ color: "var(--muted-2)" }}>
+            <Lock size={9} />
+          </span>
+        )}
+      </div>
+
+      {/* photo, full-bleed to the card edges */}
+      <div className="relative w-full" style={{ height: fluid ? 190 : 118 }}>
         {proof.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={proof.photoUrl} alt={proof.title} className="h-full w-full object-cover" />
@@ -31,42 +84,34 @@ export function ProofCard({
             <ImageOff size={18} style={{ color: "#c8a888" }} />
           </div>
         )}
-        {proof.pinned && !hidePinChip && (
-          <span className="absolute left-2 top-2 flex h-5 items-center gap-1 rounded-full bg-white/90 px-1.5 text-[9px] font-bold" style={{ color: "#a8761f" }}>
-            <Pin size={9} /> Pinned
-          </span>
-        )}
-        {proof.visibility === "private" && (
-          <span className="absolute right-2 top-2 flex h-5 items-center gap-1 rounded-full bg-white/90 px-1.5 text-[9px] font-semibold" style={{ color: "var(--muted)" }} title="Only you can see this proof">
-            <Lock size={9} /> Private
-          </span>
-        )}
       </div>
 
-      <div className="flex flex-1 flex-col p-[10px] pb-[11px]">
+      {/* action row */}
+      <div className="flex items-center gap-3 px-[10px] pt-[7px]">
+        <button type="button" aria-label={liked ? "Unlike" : "Like"} onClick={(e) => act("liked", e)} className="flex items-center gap-1 text-[10px]">
+          <Heart size={13} style={{ color: liked ? "#c0392b" : "var(--muted-2)", fill: liked ? "#c0392b" : "none" }} />
+        </button>
+        <button type="button" aria-label="Comments" onClick={(e) => { e.stopPropagation(); onOpen?.(proof); }} className="flex items-center gap-1 text-[10px]" style={{ color: "var(--muted-2)" }}>
+          <MessageCircle size={13} />
+        </button>
+        <button type="button" aria-label={saved ? "Remove from saved" : "Save"} onClick={(e) => act("saved", e)} className="ml-auto flex items-center gap-1">
+          <Bookmark size={13} style={{ color: saved ? "var(--accent)" : "var(--muted-2)", fill: saved ? "var(--accent)" : "none" }} />
+        </button>
+      </div>
+
+      {/* caption, tags, badge */}
+      <div className="flex flex-1 flex-col px-[10px] pb-[10px] pt-[6px]">
+        <h4 className="serif line-clamp-2 text-[12.5px] font-semibold leading-[1.32]">{proof.title}</h4>
         {folderName && (
           <span
-            className="self-start rounded-full px-2 py-[2px] text-[9px] font-semibold uppercase tracking-[0.06em]"
+            className="mt-1.5 self-start rounded-full px-2 py-[2px] text-[8.5px] font-semibold uppercase tracking-[0.06em]"
             style={{ background: "var(--peach)", color: "var(--accent-deep)" }}
           >
             {folderName}
           </span>
         )}
-        <h4 className="serif mt-[7px] line-clamp-2 text-[13px] font-semibold leading-[1.32]">{proof.title}</h4>
         <div className="mt-auto pt-2">
           <VerificationBadge verification={proof.verification} compact />
-        </div>
-        <div
-          className="mono mt-2 flex items-center justify-between border-t pt-[7px] text-[9px]"
-          style={{ borderColor: "#f5e6d4", color: "var(--muted-2)" }}
-        >
-          <span>{shortDate(proof.date)}</span>
-          {proof.links.length > 0 && (
-            <span className="flex items-center gap-1">
-              <Link2 size={9} />
-              {proof.links.length}
-            </span>
-          )}
         </div>
       </div>
     </>

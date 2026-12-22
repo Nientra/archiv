@@ -1,13 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { Loader2, Plus, Search } from "lucide-react";
+import { ChevronRight, Loader2, Plus, Search } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
 import { ProofCard } from "@/components/ProofCard";
-import { monthHeading } from "@/lib/format";
+import { FolderCard } from "@/components/Cards";
+import { AddChip } from "@/components/Badge";
+import { FolderSheet, ErrorLine } from "@/components/Sheets";
+import { compressPhoto } from "@/lib/image";
+import { monthHeading, todayIso } from "@/lib/format";
+import * as store from "@/lib/store";
 import { useBundle, useSession } from "@/lib/useArchiv";
+import type { Folder } from "@/lib/types";
 
 type Sort = "newest" | "oldest" | "title";
 
@@ -15,18 +21,52 @@ export default function FolderPage() {
   const params = useParams<{ id: string }>();
   const folderId = params.id ?? "";
   const session = useSession();
-  const { bundle, loading } = useBundle(null, session.userId, session.ready && Boolean(session.userId));
+  const { bundle, loading, refresh } = useBundle(
+    null,
+    session.userId,
+    session.ready && Boolean(session.userId),
+  );
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("newest");
+  const [sheet, setSheet] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+  const uploadInput = useRef<HTMLInputElement | null>(null);
 
   const folder = bundle?.folders.find((f) => f.id === folderId) ?? null;
   const isOwner = Boolean(bundle && session.userId && bundle.profile.id === session.userId);
+
+  // Breadcrumb: walk up the parent chain, so a nested folder always shows where
+  // it sits rather than pretending to be top level.
+  const trail = useMemo(() => {
+    if (!bundle || !folder) return [] as Folder[];
+    const chain: Folder[] = [];
+    let current: Folder | undefined = folder;
+    const seen = new Set<string>();
+    while (current && !seen.has(current.id)) {
+      seen.add(current.id);
+      chain.unshift(current);
+      current = current.parentId
+        ? bundle.folders.find((f) => f.id === current?.parentId)
+        : undefined;
+    }
+    return chain;
+  }, [bundle, folder]);
+
+  const children = useMemo(
+    () => (bundle ? bundle.folders.filter((f) => f.parentId === folderId) : []),
+    [bundle, folderId],
+  );
 
   const proofs = useMemo(() => {
     if (!bundle) return [];
     const list = bundle.proofs.filter((p) => p.folderId === folderId);
     const q = query.trim().toLowerCase();
-    const filtered = q ? list.filter((p) => p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)) : list;
+    const filtered = q
+      ? list.filter(
+          (p) => p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q),
+        )
+      : list;
     const sorted = [...filtered];
     if (sort === "title") sorted.sort((a, b) => a.title.localeCompare(b.title));
     else if (sort === "oldest") sorted.sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -44,6 +84,36 @@ export default function FolderPage() {
     }
     return [...map.entries()];
   }, [proofs]);
+
+  // A post straight into this folder, no card in between.
+  async function post(file: File) {
+    if (!bundle || !folder) return;
+    setUploading(true);
+    setError("");
+    try {
+      const photo = await compressPhoto(file);
+      const photoUrl = await store.uploadPhoto(bundle.profile.id, photo);
+      const title =
+        file.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").slice(0, 60) || "Untitled proof";
+      await store.addProof(bundle.profile.id, {
+        folderId: folder.id,
+        sectionId: folder.sectionId,
+        title,
+        description: "",
+        photoUrl,
+        links: [],
+        date: todayIso(),
+        pinned: false,
+        visibility: "private",
+        verification: { status: "self" },
+      });
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That photo could not be saved.");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   if (loading && !bundle) {
     return (
@@ -72,9 +142,27 @@ export default function FolderPage() {
 
   return (
     <>
-      <TopBar back="/skills" title="Skills" right={<ThemeToggle />} />
+      <TopBar back={trail.length > 1 ? `/folders/${trail[trail.length - 2].id}` : "/skills"} title="Folder" right={<ThemeToggle />} />
       <div className="px-4 pt-4">
-        <div className="flex items-center gap-3">
+        <nav className="mono flex flex-wrap items-center gap-1 text-[10px]" style={{ color: "var(--muted)" }} aria-label="Breadcrumb">
+          <Link href="/" style={{ color: "var(--muted)" }}>
+            Profile
+          </Link>
+          {trail.map((step, index) => (
+            <span key={step.id} className="flex items-center gap-1">
+              <ChevronRight size={10} />
+              {index === trail.length - 1 ? (
+                <span style={{ color: "var(--text)" }}>{step.name}</span>
+              ) : (
+                <Link href={`/folders/${step.id}`} style={{ color: "var(--muted)" }}>
+                  {step.name}
+                </Link>
+              )}
+            </span>
+          ))}
+        </nav>
+
+        <div className="mt-2 flex items-center gap-3">
           <span
             className="flex h-10 w-10 items-center justify-center rounded-xl"
             style={{ background: `linear-gradient(135deg, ${folder.color}, ${folder.color}cc)`, color: "#fffdf8" }}
@@ -87,6 +175,7 @@ export default function FolderPage() {
             <h1 className="serif truncate text-[24px] font-semibold leading-tight">{folder.name}</h1>
             <p className="mono text-[10px]" style={{ color: "var(--muted)" }}>
               {proofs.length} {proofs.length === 1 ? "proof" : "proofs"}
+              {children.length > 0 ? ` · ${children.length} ${children.length === 1 ? "folder" : "folders"}` : ""}
             </p>
           </div>
         </div>
@@ -114,18 +203,52 @@ export default function FolderPage() {
           </select>
         </div>
 
-        {proofs.length === 0 ? (
-          <div className="mt-6 rounded-2xl border border-dashed p-5 text-center" style={{ borderColor: "#dfc5a6" }}>
-            <p className="serif text-lg font-semibold">Nothing in here yet</p>
-            <p className="mt-1 text-[11.5px]" style={{ color: "var(--muted)" }}>
-              {isOwner ? "Add today's proof and pick this folder." : "This folder is empty."}
-            </p>
+        {/* folders inside this folder, plus the owner's chips */}
+        <section className="mt-4">
+          <div className="row">
+            {children.map((child) => (
+              <FolderCard
+                key={child.id}
+                folder={child}
+                proofs={bundle?.proofs.filter((p) => p.folderId === child.id).length ?? 0}
+                verified={
+                  bundle?.proofs.filter(
+                    (p) => p.folderId === child.id && p.verification.status === "verified",
+                  ).length ?? 0
+                }
+                href={`/folders/${child.id}`}
+              />
+            ))}
+            {isOwner && <AddChip label="Folder" height={136} onClick={() => setSheet(true)} />}
             {isOwner && (
-              <Link href="/add" className="btn fill mt-4">
-                <Plus size={14} /> Add a proof
-              </Link>
+              <AddChip
+                label={uploading ? "Posting…" : "Post"}
+                height={136}
+                onClick={() => uploadInput.current?.click()}
+              />
+            )}
+            {isOwner && (
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                aria-label={`Upload a photo to ${folder.name}`}
+                ref={uploadInput}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void post(file);
+                }}
+              />
             )}
           </div>
+          <ErrorLine message={error} />
+        </section>
+
+        {groups.length === 0 ? (
+          <p className="mt-5 text-[11.5px]" style={{ color: "var(--muted)" }}>
+            {isOwner ? "Post a photo, or add a folder inside this one." : "Nothing in here yet."}
+          </p>
         ) : (
           groups.map(([key, list]) => (
             <section key={key} className="mt-5">
@@ -145,6 +268,18 @@ export default function FolderPage() {
           ))
         )}
       </div>
+
+      {sheet && (
+        <FolderSheet
+          onClose={() => setSheet(false)}
+          onSave={async (name, color) => {
+            if (!bundle) return;
+            await store.addFolder(bundle.profile.id, name, color, folder.sectionId, folder.id);
+            await refresh();
+            setSheet(false);
+          }}
+        />
+      )}
     </>
   );
 }

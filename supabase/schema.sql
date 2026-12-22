@@ -186,6 +186,28 @@ grant select, insert, update, delete on public.profiles to authenticated;
 grant select, insert, delete on public.follows to authenticated;
 
 -- ---------------------------------------------------------------------------
+-- v3: a section can be public or private, and a folder can live inside one.
+-- Private is the default, so anything new is the owner's until they open it.
+alter table public.sections
+  add column if not exists visibility text not null default 'private';
+alter table public.sections drop constraint if exists sections_visibility_check;
+alter table public.sections
+  add constraint sections_visibility_check check (visibility in ('public', 'private'));
+
+alter table public.folders
+  add column if not exists section_id uuid references public.sections (id) on delete set null;
+-- Folders nest: a folder can sit inside another folder, as deep as the owner likes.
+-- Every folder also keeps the section it belongs to, so visibility is decided in
+-- one place no matter how deep it sits.
+alter table public.folders
+  add column if not exists parent_id uuid references public.folders (id) on delete cascade;
+create index if not exists folders_section_idx on public.folders (section_id);
+create index if not exists folders_parent_idx on public.folders (parent_id);
+
+-- A proof can hang directly off a section, off a folder, or off neither.
+alter table public.proofs
+  add column if not exists section_id uuid references public.sections (id) on delete set null;
+
 -- Row Level Security
 -- ---------------------------------------------------------------------------
 alter table public.profiles enable row level security;
@@ -215,7 +237,14 @@ create policy profiles_delete_own on public.profiles
 -- folders: public structure of a portfolio, owner-only writes.
 drop policy if exists folders_select_public on public.folders;
 create policy folders_select_public on public.folders
-  for select using (true);
+  for select using (
+    owner_id = auth.uid()
+    or section_id is null
+    or exists (
+      select 1 from public.sections s
+      where s.id = folders.section_id and s.visibility = 'public'
+    )
+  );
 
 drop policy if exists folders_write_own on public.folders;
 create policy folders_write_own on public.folders
@@ -224,7 +253,7 @@ create policy folders_write_own on public.folders
 -- sections: same shape as folders.
 drop policy if exists sections_select_public on public.sections;
 create policy sections_select_public on public.sections
-  for select using (true);
+  for select using (owner_id = auth.uid() or visibility = 'public');
 
 drop policy if exists sections_write_own on public.sections;
 create policy sections_write_own on public.sections
@@ -244,7 +273,26 @@ create policy cards_write_own on public.section_cards
 -- proofs: the important one. A private proof is invisible to everyone but its owner.
 drop policy if exists proofs_select_visible on public.proofs;
 create policy proofs_select_visible on public.proofs
-  for select using (visibility = 'public' or owner_id = auth.uid());
+  for select using (
+    owner_id = auth.uid()
+    or (
+      visibility = 'public'
+      and (
+        coalesce(
+          section_id,
+          (select f.section_id from public.folders f where f.id = proofs.folder_id)
+        ) is null
+        or exists (
+          select 1 from public.sections s
+          where s.id = coalesce(
+            proofs.section_id,
+            (select f.section_id from public.folders f where f.id = proofs.folder_id)
+          )
+          and s.visibility = 'public'
+        )
+      )
+    )
+  );
 
 drop policy if exists proofs_insert_own on public.proofs;
 create policy proofs_insert_own on public.proofs

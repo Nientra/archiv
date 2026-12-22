@@ -31,6 +31,10 @@ export interface Profile {
 
 export interface Folder {
   id: string;
+  /** The section this folder belongs to, at any nesting depth. null = Skills row. */
+  sectionId: string | null;
+  /** The folder this one sits inside. null = directly in its section. */
+  parentId: string | null;
   name: string;
   color: string;
   order: number;
@@ -41,6 +45,8 @@ export interface Section {
   title: string;
   order: number;
   accent: string;
+  /** Private by default: a new section is the owner's until they open it. */
+  visibility: Visibility;
 }
 
 export interface SectionCard {
@@ -62,7 +68,10 @@ export interface ProofLink {
 
 export interface Proof {
   id: string;
+  /** The folder it sits in, if any. */
   folderId: string | null;
+  /** The section it sits in directly, when it is not inside a folder. */
+  sectionId: string | null;
   title: string;
   description: string;
   photoUrl: string | null;

@@ -97,16 +97,35 @@ function sortByOrder<T extends { order: number }>(items: T[]): T[] {
   return [...items].sort((a, b) => a.order - b.order);
 }
 
+function sectionIsPublic(state: DemoState, sectionId: string | null): boolean {
+  if (!sectionId) return true;
+  const section = state.sections.find((s) => s.id === sectionId);
+  return Boolean(section && section.visibility === "public");
+}
+
+function folderIsPublic(state: DemoState, folderId: string | null): boolean {
+  if (!folderId) return true;
+  const folder = state.folders.find((f) => f.id === folderId);
+  if (!folder) return true;
+  return sectionIsPublic(state, folder.sectionId);
+}
+
 function toBundle(state: DemoState, viewerId: string | null): ProfileBundle {
   const isOwner = viewerId === state.profile.id;
   const proofs = state.proofs
-    .filter((p) => isOwner || p.visibility === "public")
+    .filter((p) => isOwner || (p.visibility === "public" && folderIsPublic(state, p.folderId)))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const sections = sortByOrder(state.sections).filter((s) => isOwner || s.visibility === "public");
+  const visibleSectionIds = new Set(sections.map((s) => s.id));
+  const folders = sortByOrder(state.folders).filter(
+    (f) => isOwner || f.sectionId === null || visibleSectionIds.has(f.sectionId),
+  );
+  const cards = sortByOrder(state.cards).filter((c) => isOwner || visibleSectionIds.has(c.sectionId));
   return {
     profile: state.profile,
-    folders: sortByOrder(state.folders),
-    sections: sortByOrder(state.sections),
-    cards: sortByOrder(state.cards),
+    folders,
+    sections,
+    cards,
     proofs,
   };
 }
@@ -143,10 +162,18 @@ export async function updateProfile(_userId: string, patch: Partial<Profile>): P
 
 // ---------------------------------------------------------------- folders
 
-export async function addFolder(_userId: string, name: string, color?: string): Promise<Folder> {
+export async function addFolder(
+  _userId: string,
+  name: string,
+  color?: string,
+  sectionId?: string | null,
+  parentId?: string | null,
+): Promise<Folder> {
   const state = load();
   const folder: Folder = {
     id: uid("folder"),
+    sectionId: sectionId ?? null,
+    parentId: parentId ?? null,
     name: name.trim(),
     color: color ?? "#e07a3f",
     order: state.folders.length ? Math.max(...state.folders.map((f) => f.order)) + 1 : 1,
@@ -173,11 +200,16 @@ export async function deleteFolder(id: string): Promise<void> {
 
 // --------------------------------------------------------------- sections
 
-export async function addSection(_userId: string, title: string): Promise<Section> {
+export async function addSection(
+  _userId: string,
+  title: string,
+  visibility: Visibility = "private",
+): Promise<Section> {
   const state = load();
   const palette = Object.keys(ACCENTS);
   const section: Section = {
     id: uid("section"),
+    visibility,
     title: title.trim(),
     order: state.sections.length ? Math.max(...state.sections.map((s) => s.order)) + 1 : 1,
     accent: palette[state.sections.length % palette.length],
@@ -199,6 +231,7 @@ export async function deleteSection(id: string): Promise<void> {
   const state = load();
   state.sections = state.sections.filter((s) => s.id !== id);
   state.cards = state.cards.filter((c) => c.sectionId !== id);
+  state.folders = state.folders.map((f) => (f.sectionId === id ? { ...f, sectionId: null } : f));
   save(state);
 }
 
@@ -253,6 +286,7 @@ export async function moveCard(id: string, direction: "up" | "down"): Promise<vo
 
 export interface ProofInput {
   folderId: string | null;
+  sectionId?: string | null;
   title: string;
   description?: string;
   photoUrl?: string | null;
@@ -268,6 +302,7 @@ export async function addProof(_userId: string, input: ProofInput): Promise<Proo
   const proof: Proof = {
     id: uid("proof"),
     folderId: input.folderId,
+    sectionId: input.sectionId ?? null,
     title: input.title.trim(),
     description: input.description?.trim() ?? "",
     photoUrl: input.photoUrl ?? null,

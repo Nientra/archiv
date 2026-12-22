@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Loader2, MapPin, Pencil, Plus, Share2, Sparkles, UserPlus } from "lucide-react";
-import { initials, plural } from "@/lib/format";
+import { Check, Globe, Loader2, Lock, MapPin, Pencil, Plus, Share2, Sparkles, UserPlus } from "lucide-react";
+import { initials, plural, todayIso } from "@/lib/format";
+import { compressPhoto } from "@/lib/image";
 import * as store from "@/lib/store";
 import type { Folder, ProfileBundle, Proof, Section } from "@/lib/types";
 import { AddChip } from "./Badge";
@@ -25,13 +26,15 @@ export function ProfileView({
   const { profile, folders, sections, cards, proofs } = bundle;
   const [sheet, setSheet] = useState<
     | { kind: "profile" }
-    | { kind: "folder"; folder?: Folder }
+    | { kind: "folder"; folder?: Folder; section?: Section }
     | { kind: "section" }
     | { kind: "card"; section: Section }
     | { kind: "menu"; section: Section }
     | null
   >(null);
   const [busy, setBusy] = useState("");
+  const [uploading, setUploading] = useState("");
+  const uploadInputs = useRef<Record<string, HTMLInputElement | null>>({});
   const [error, setError] = useState("");
   const [followBusy, setFollowBusy] = useState(false);
   const [following, setFollowing] = useState<boolean | null>(null);
@@ -54,6 +57,40 @@ export function ProfileView({
       alive = false;
     };
   }, [viewerId, isOwner, profile.username]);
+
+  // Upload straight from a section row: the photo becomes a private proof in
+  // that section's first folder, and a folder is created for it if the section
+  // has none yet. No card in between.
+  async function directUpload(section: Section, file: File) {
+    setUploading(section.id);
+    setError("");
+    try {
+      const photo = await compressPhoto(file);
+      const photoUrl = await store.uploadPhoto(profile.id, photo);
+      let folderId = folders.find((f) => f.sectionId === section.id)?.id ?? null;
+      if (!folderId) {
+        const created = await store.addFolder(profile.id, section.title.trim() || "Uploads", undefined, section.id);
+        folderId = created.id;
+      }
+      const title = file.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").slice(0, 60) || "Untitled proof";
+      await store.addProof(profile.id, {
+        folderId,
+        title,
+        description: "",
+        photoUrl,
+        links: [],
+        date: todayIso(),
+        pinned: false,
+        visibility: "private",
+        verification: { status: "self" },
+      });
+      await onChange();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That photo could not be saved.");
+    } finally {
+      setUploading("");
+    }
+  }
 
   const byFolder = useMemo(() => {
     const map = new Map<string, { proofs: number; verified: number }>();
@@ -246,7 +283,14 @@ export function ProfileView({
           </div>
           <div className="row">
             {pinned.map((proof) => (
-              <ProofCard key={proof.id} proof={proof} folderName={folderName(proof.folderId)} onOpen={openProof} hidePinChip />
+              <ProofCard
+                key={proof.id}
+                proof={proof}
+                author={{ name: profile.name, username: profile.username }}
+                folderName={folderName(proof.folderId)}
+                onOpen={openProof}
+                hidePinChip
+              />
             ))}
           </div>
         </section>
@@ -256,10 +300,10 @@ export function ProfileView({
       <section>
         <div className="row-head">
           <h2>Skills</h2>
-          <span className="count">{plural(folders.length, "folder")}</span>
+          <span className="count">{plural(folders.filter((f) => !f.sectionId).length, "folder")}</span>
         </div>
         <div className="row">
-          {folders.map((folder) => (
+          {folders.filter((f) => !f.sectionId && !f.parentId).map((folder) => (
             <FolderCard
               key={folder.id}
               folder={folder}
@@ -271,7 +315,7 @@ export function ProfileView({
           {isOwner && (
             <AddChip label="Add folder" height={124} onClick={() => setSheet({ kind: "folder" })} />
           )}
-          {!isOwner && folders.length === 0 && (
+          {!isOwner && folders.filter((f) => !f.sectionId).length === 0 && (
             <p className="self-center text-[11.5px]" style={{ color: "var(--muted)" }}>
               No folders yet.
             </p>
@@ -282,6 +326,7 @@ export function ProfileView({
       {/* ------------------------------------------------------- sections */}
       {sections.map((section) => {
         const sectionCards = cards.filter((c) => c.sectionId === section.id);
+        const sectionFolders = folders.filter((f) => f.sectionId === section.id && !f.parentId);
         const verifiedCards = sectionCards.filter((c) => c.verification.status === "verified").length;
         return (
           <section key={section.id}>
@@ -300,22 +345,63 @@ export function ProfileView({
                   </button>
                 )}
               </h2>
-              <span className="count">
+              <span className="count flex items-center gap-1.5">
+                {section.visibility === "private" ? <Lock size={10} /> : <Globe size={10} />}
+                {sectionFolders.length > 0 ? `${plural(sectionFolders.length, "folder")} · ` : ""}
                 {sectionCards.length}
                 {verifiedCards > 0 ? ` · ${verifiedCards} verified` : ""}
               </span>
             </div>
             <div className="row">
+              {sectionFolders.map((folder) => (
+                <FolderCard
+                  key={folder.id}
+                  folder={folder}
+                  proofs={byFolder.get(folder.id)?.proofs ?? 0}
+                  verified={byFolder.get(folder.id)?.verified ?? 0}
+                  href={`/folders/${folder.id}`}
+                />
+              ))}
               {sectionCards.map((card) => (
                 <SectionCardView key={card.id} card={card} accent={section.accent} />
               ))}
+              {isOwner && (
+                <AddChip
+                  label="Folder"
+                  height={136}
+                  onClick={() => setSheet({ kind: "folder", section })}
+                />
+              )}
+              {isOwner && (
+                <AddChip
+                  label={uploading === section.id ? "Posting…" : "Post"}
+                  height={136}
+                  onClick={() => uploadInputs.current[section.id]?.click()}
+                />
+              )}
               {isOwner && <AddChip label="Add card" height={136} onClick={() => setSheet({ kind: "card", section })} />}
-              {!isOwner && sectionCards.length === 0 && (
+              {!isOwner && sectionCards.length === 0 && sectionFolders.length === 0 && (
                 <p className="self-center text-[11.5px]" style={{ color: "var(--muted)" }}>
                   Nothing here yet.
                 </p>
               )}
             </div>
+            {isOwner && (
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                aria-label={`Upload a photo to ${section.title}`}
+                ref={(el) => {
+                  uploadInputs.current[section.id] = el;
+                }}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void directUpload(section, file);
+                }}
+              />
+            )}
           </section>
         );
       })}
@@ -346,11 +432,16 @@ export function ProfileView({
         <FolderSheet
           folder={sheet.folder}
           onClose={() => setSheet(null)}
-          onSave={(name, color) => run("folder", () => store.addFolder(profile.id, name, color))}
+          onSave={(name, color) =>
+            run("folder", () => store.addFolder(profile.id, name, color, sheet.section?.id ?? null))
+          }
         />
       )}
       {sheet?.kind === "section" && (
-        <SectionSheet onClose={() => setSheet(null)} onSave={(title) => run("section", () => store.addSection(profile.id, title))} />
+        <SectionSheet
+          onClose={() => setSheet(null)}
+          onSave={(title, visibility) => run("section", () => store.addSection(profile.id, title, visibility))}
+        />
       )}
       {sheet?.kind === "card" && (
         <CardSheet
@@ -364,6 +455,9 @@ export function ProfileView({
           section={sheet.section}
           onClose={() => setSheet(null)}
           onRename={(title) => run("rename", () => store.updateSection(sheet.section.id, { title }))}
+          onVisibility={(visibility) =>
+            run("visibility", () => store.updateSection(sheet.section.id, { visibility }))
+          }
           onDelete={() => run("delete", () => store.deleteSection(sheet.section.id))}
         />
       )}

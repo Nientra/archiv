@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { safeUsername } from "@/lib/format";
-import type { Folder, Profile, Section, Verification } from "@/lib/types";
+import type { Folder, Profile, Section, Verification, Visibility } from "@/lib/types";
 import { ACCENTS } from "@/lib/types";
 import { verifyGithub } from "@/lib/verify";
 
@@ -39,6 +39,41 @@ export function Sheet({
         </div>
         {children}
       </div>
+    </div>
+  );
+}
+
+export function VisibilityChoice({
+  value,
+  onChange,
+}: {
+  value: Visibility;
+  onChange: (next: Visibility) => void;
+}) {
+  return (
+    <div className="mt-2 grid grid-cols-2 gap-2">
+      {(["private", "public"] as Visibility[]).map((option) => {
+        const active = value === option;
+        return (
+          <button
+            key={option}
+            type="button"
+            onClick={() => onChange(option)}
+            className="rounded-xl border px-3 py-2 text-left"
+            style={{
+              borderColor: active ? "var(--accent)" : "var(--line)",
+              background: active ? "var(--panel-2)" : "transparent",
+            }}
+          >
+            <span className="block text-[12px] font-semibold">
+              {option === "private" ? "Private" : "Public"}
+            </span>
+            <span className="block text-[10.5px]" style={{ color: "var(--muted)" }}>
+              {option === "private" ? "Only you" : "On your profile"}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -123,10 +158,11 @@ export function SectionSheet({
   onSave,
   onClose,
 }: {
-  onSave: (title: string) => Promise<void>;
+  onSave: (title: string, visibility: Visibility) => Promise<void>;
   onClose: () => void;
 }) {
   const [title, setTitle] = useState("");
+  const [visibility, setVisibility] = useState<Visibility>("private");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -136,7 +172,7 @@ export function SectionSheet({
     setBusy(true);
     setError("");
     try {
-      await onSave(title.trim());
+      await onSave(title.trim(), visibility);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the section.");
@@ -159,8 +195,10 @@ export function SectionSheet({
           required
         />
         <p className="mt-3 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
-          A section is a row of cards on your profile — Projects, Achievements, whatever you want.
+          A section is a row on your profile — Projects, Achievements, whatever you want. It holds
+          folders, cards, or both.
         </p>
+        <VisibilityChoice value={visibility} onChange={setVisibility} />
         <ErrorLine message={error} />
         <button type="submit" disabled={busy} className="btn fill mt-5 w-full">
           {busy ? <Loader2 size={16} className="animate-spin" /> : null}
@@ -391,15 +429,18 @@ export const ACCENT_NAMES = Object.keys(ACCENTS);
 export function SectionMenuSheet({
   section,
   onRename,
+  onVisibility,
   onDelete,
   onClose,
 }: {
   section: Section;
   onRename: (title: string) => Promise<void>;
+  onVisibility: (visibility: Visibility) => Promise<void>;
   onDelete: () => Promise<void>;
   onClose: () => void;
 }) {
   const [title, setTitle] = useState(section.title);
+  const [visibility, setVisibility] = useState<Visibility>(section.visibility);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -427,6 +468,27 @@ export function SectionMenuSheet({
       >
         Save title
       </button>
+      <p className="label mt-4">Who can see this section</p>
+      <VisibilityChoice
+        value={visibility}
+        onChange={async (next) => {
+          setVisibility(next);
+          setBusy(true);
+          setError("");
+          try {
+            await onVisibility(next);
+          } catch (err) {
+            setVisibility(section.visibility);
+            setError(err instanceof Error ? err.message : "Could not change who sees this section.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+      <p className="mt-2 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
+        A private section, and the folders and proofs inside it, are yours alone until you make it
+        public.
+      </p>
       <button
         type="button"
         className="btn mt-2 w-full"

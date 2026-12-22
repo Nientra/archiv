@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Check, Globe, Loader2, Lock, Pin, Share2, Trash2 } from "lucide-react";
+import { ArrowLeft, Bookmark, Check, Globe, Heart, Loader2, Lock, MessageCircle, Pin, Share2, Trash2 } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
 import { VerificationBadge } from "@/components/Badge";
 import { formatDateLabel, hostOf, safeHref } from "@/lib/format";
 import * as store from "@/lib/store";
 import type { Folder, Profile, Proof } from "@/lib/types";
 import { useSession } from "@/lib/useArchiv";
+import { isLiked, isSaved, toggle as toggleReaction } from "@/lib/reactions";
 
 interface Loaded {
   proof: Proof;
@@ -27,6 +28,8 @@ export default function ProofPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
+  const [liked, setLiked] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   const id = params.id ?? "";
 
@@ -47,6 +50,11 @@ export default function ProofPage() {
       alive = false;
     };
   }, [id, session.ready, session.userId]);
+
+  useEffect(() => {
+    setLiked(isLiked(id));
+    setSaved(isSaved(id));
+  }, [id]);
 
   async function act(key: string, fn: () => Promise<void>) {
     setBusy(key);
@@ -132,36 +140,87 @@ export default function ProofPage() {
           </p>
         )}
 
-        {proof.photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={proof.photoUrl} alt={proof.title} className="w-full rounded-2xl object-cover" style={{ maxHeight: 320 }} />
-        ) : (
-          <div className="art flex items-center justify-center" style={{ height: 150 }}>
-            <span className="mono relative z-10 text-[10px] uppercase tracking-[0.18em]" style={{ color: "#b08f74" }}>
-              {folder?.name ?? "proof"}
+        {/* author row */}
+        <div className="flex items-center gap-2.5">
+          <span
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[13px] font-bold"
+            style={{ background: "var(--peach)", color: "var(--accent-deep)" }}
+          >
+            {(data.profile.name || "A").trim().charAt(0).toUpperCase()}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-[12.5px] font-semibold leading-tight">{data.profile.name}</span>
+            <span className="mono block truncate text-[10px] leading-tight" style={{ color: "var(--muted-2)" }}>
+              @{data.profile.username} · {formatDateLabel(proof.date)}
             </span>
-          </div>
+          </span>
+          {proof.visibility === "private" && (
+            <span className="chip ml-auto">
+              <Lock size={10} /> Private
+            </span>
+          )}
+        </div>
+
+        {/* the photo, full-bleed */}
+        <div className="mt-3 overflow-hidden rounded-2xl">
+          {proof.photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={proof.photoUrl} alt={proof.title} className="w-full object-cover" style={{ maxHeight: 420 }} />
+          ) : (
+            <div className="art flex items-center justify-center" style={{ height: 170 }}>
+              <span className="mono relative z-10 text-[10px] uppercase tracking-[0.18em]" style={{ color: "#b08f74" }}>
+                {folder?.name ?? "proof"}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* actions */}
+        <div className="mt-2.5 flex items-center gap-4">
+          <button
+            type="button"
+            aria-label={liked ? "Unlike" : "Like"}
+            onClick={() => setLiked(toggleReaction("liked", proof.id))}
+            className="flex items-center gap-1.5"
+          >
+            <Heart size={18} style={{ color: liked ? "#c0392b" : "var(--muted)", fill: liked ? "#c0392b" : "none" }} />
+            <span className="mono text-[10px]" style={{ color: "var(--muted-2)" }}>
+              {liked ? "liked" : "like"}
+            </span>
+          </button>
+          <span className="flex items-center gap-1.5" style={{ color: "var(--muted)" }}>
+            <MessageCircle size={18} />
+          </span>
+          <button
+            type="button"
+            aria-label={saved ? "Remove from saved" : "Save"}
+            onClick={() => setSaved(toggleReaction("saved", proof.id))}
+            className="ml-auto flex items-center gap-1.5"
+          >
+            <Bookmark size={18} style={{ color: saved ? "var(--accent)" : "var(--muted)", fill: saved ? "var(--accent)" : "none" }} />
+            <span className="mono text-[10px]" style={{ color: "var(--muted-2)" }}>
+              {saved ? "saved" : "save"}
+            </span>
+          </button>
+        </div>
+
+        {/* caption */}
+        <h1 className="serif mt-3 text-[24px] font-semibold leading-[1.22]">{proof.title}</h1>
+
+        {proof.description && (
+          <p className="mt-2 text-[13px] leading-[1.62]" style={{ color: "var(--text-soft)" }}>
+            {proof.description}
+          </p>
         )}
 
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-3 flex items-center gap-2">
           {folder && <span className="chip">{folder.name}</span>}
           {proof.pinned && (
             <span className="chip sage">
               <Pin size={10} /> Pinned
             </span>
           )}
-          <span className="mono text-[10px]" style={{ color: "var(--muted-2)" }}>
-            {formatDateLabel(proof.date)}
-          </span>
         </div>
-
-        <h1 className="serif mt-3 text-[24px] font-semibold leading-[1.22]">{proof.title}</h1>
-
-        {proof.description && (
-          <p className="mt-3 text-[13px] leading-[1.62]" style={{ color: "var(--text-soft)" }}>
-            {proof.description}
-          </p>
-        )}
 
         {/* ------------------------------------------------ the ledger */}
         <section

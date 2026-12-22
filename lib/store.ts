@@ -79,8 +79,16 @@ export async function updateProfile(userId: string, patch: Partial<Profile>): Pr
 
 // ---------------------------------------------------------------- folders
 
-export async function addFolder(userId: string, name: string, color?: string): Promise<Folder> {
-  return live() ? sb.addFolder(userId, name, color) : demo.addFolder(userId, name, color);
+export async function addFolder(
+  userId: string,
+  name: string,
+  color?: string,
+  sectionId?: string | null,
+  parentId?: string | null,
+): Promise<Folder> {
+  return live()
+    ? sb.addFolder(userId, name, color, sectionId, parentId)
+    : demo.addFolder(userId, name, color, sectionId, parentId);
 }
 
 export async function updateFolder(id: string, patch: Partial<Folder>): Promise<void> {
@@ -93,8 +101,12 @@ export async function deleteFolder(id: string): Promise<void> {
 
 // --------------------------------------------------------------- sections
 
-export async function addSection(userId: string, title: string): Promise<Section> {
-  return live() ? sb.addSection(userId, title) : demo.addSection(userId, title);
+export async function addSection(
+  userId: string,
+  title: string,
+  visibility: Visibility = "private",
+): Promise<Section> {
+  return live() ? sb.addSection(userId, title, visibility) : demo.addSection(userId, title, visibility);
 }
 
 export async function updateSection(id: string, patch: Partial<Section>): Promise<void> {
@@ -130,6 +142,7 @@ export async function moveCard(id: string, direction: "up" | "down"): Promise<vo
 
 export interface NewProof {
   folderId: string | null;
+  sectionId?: string | null;
   title: string;
   description: string;
   photoUrl: string | null;
