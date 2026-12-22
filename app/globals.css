@@ -1105,18 +1105,46 @@ html.dark .profile-page[data-has-bg="true"] .name-block {
   display: none;
 }
 
-/* The name block is one line, and the panel is exactly its width. The name had
-   wrapped onto two lines on a 390px phone because it was allowed to break; it
-   no longer is, and the panel sizes itself to the text. */
-.profile-page[data-has-bg="true"] .name-block h1,
-.profile-page[data-has-bg="true"] .name-block h1 > span {
-  white-space: nowrap;
-}
+/* The name block is one line, the panel is exactly its width, and the pencil
+   sits in its own space after the text instead of on top of it. The name had
+   wrapped to two lines on a phone, then the pencil overlapped it because the
+   text was allowed to overflow its own box. The name now takes its full width
+   (min-width: max-content), the panel does not shrink below it, and the name
+   scales with the viewport so the block, the avatar and the two buttons all
+   fit from 360px up. */
 .profile-page[data-has-bg="true"] .name-block {
   text-shadow: none;
+  flex: 0 0 auto;
+  padding: 6px 9px 8px;
+}
+.profile-page[data-has-bg="true"] .name-block h1 {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+}
+.profile-page[data-has-bg="true"] .name-block h1 > span {
+  white-space: nowrap;
+  flex: 0 0 auto;
+  min-width: max-content;
+  overflow: visible;
+}
+.profile-page[data-has-bg="true"] .name-block .name-edit {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
 }
 @media (max-width: 430px) {
   .profile-page[data-has-bg="true"] .name-block h1 {
-    font-size: 20px;
+    font-size: clamp(17px, 4.7vw, 21px);
   }
+}
+
+/* A section heading never sits over the cards under it. The gap was 10px from
+   the header's own margin and the row's 2px padding; it is 18px now, enough
+   that a taller heading or a bigger card cannot touch it. */
+.profile-page[data-has-bg="true"] .row-head {
+  margin-bottom: 14px;
+}
+.profile-page[data-has-bg="true"] .row {
+  padding-top: 4px;
 }
