@@ -1042,3 +1042,34 @@ html.dark .profile-page[data-has-bg="true"] .row-head .head-link {
     0 0 10px rgba(0, 0, 0, 0.86),
     0 0 24px rgba(0, 0, 0, 0.72);
 }
+
+/* --------------------------------------------------- cards, not one sheet
+   His call: the single full-column paper sheet goes. The page behind the
+   profile takes a deeper canvas tone and every section becomes its own card,
+   the same in light and dark. The photo profile keeps its transparent
+   sections — there the photo is the surface. */
+.profile-page:not([data-has-bg="true"]) .profile-bg-layer {
+  background: color-mix(in srgb, var(--bg) 90%, var(--text));
+}
+html.dark .profile-page:not([data-has-bg="true"]) .profile-bg-layer {
+  background: color-mix(in srgb, var(--bg) 84%, #000);
+}
+.profile-page:not([data-has-bg="true"]) section {
+  margin: 0 16px;
+  padding: 12px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.profile-page:not([data-has-bg="true"]) section + section {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.profile-page:not([data-has-bg="true"]) .row-head {
+  padding: 0 14px;
+}
+.profile-page:not([data-has-bg="true"]) .row {
+  padding: 2px 14px 4px;
+}
