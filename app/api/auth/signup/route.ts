@@ -47,18 +47,34 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, needsConfirmation: true });
   }
 
-  // Reserve the username now, so the profile page does not invent one later.
-  const { error: profileError } = await admin.from("profiles").insert({
-    id: created.user.id,
-    username,
-    name: username.charAt(0).toUpperCase() + username.slice(1),
-    bio: "",
-    location: "",
-    goal_title: "",
-    goal_progress: 0,
-  });
-  if (profileError && !/duplicate|unique/i.test(profileError.message)) {
-    return jsonError(profileError.message, 500);
+  // The handle_new_user trigger has already made a profile from the email local
+  // part, so rename it to the username this person chose. If the trigger is not
+  // there (a fresh database), insert the row instead.
+  const displayName = username.charAt(0).toUpperCase() + username.slice(1);
+  const { data: renamed, error: renameError } = await admin
+    .from("profiles")
+    .update({ username, name: displayName })
+    .eq("id", created.user.id)
+    .select("id");
+
+  if (renameError && /duplicate|unique/i.test(renameError.message)) {
+    return jsonError("That username was taken a moment ago. Try another.", 409);
+  }
+  if (renameError) return jsonError(renameError.message, 500);
+
+  if (!renamed || renamed.length === 0) {
+    const { error: insertError } = await admin.from("profiles").insert({
+      id: created.user.id,
+      username,
+      name: displayName,
+      bio: "",
+      location: "",
+      goal_title: "",
+      goal_progress: 0,
+    });
+    if (insertError && !/duplicate|unique/i.test(insertError.message)) {
+      return jsonError(insertError.message, 500);
+    }
   }
 
   return Response.json({ ok: true, needsConfirmation: true });
