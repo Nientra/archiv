@@ -410,7 +410,7 @@ async function renderProofCard(props: Extract<ShareCardProps, { kind: "proof" }>
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
 
-  const t = cardTheme("profile" in props ? props.profile : null);
+  const t = DEFAULT_THEME;
   drawBase(ctx, t);
   drawEyebrow(ctx, t, "Daily proof", CONTENT_TOP);
   const titleBottom = drawTitle(ctx, t, props.proof.title, CONTENT_TOP + 108);
@@ -438,7 +438,7 @@ async function renderSkillCard(props: Extract<ShareCardProps, { kind: "skill" }>
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
 
-  const t = cardTheme("profile" in props ? props.profile : null);
+  const t = DEFAULT_THEME;
   drawBase(ctx, t);
   drawEyebrow(ctx, t, "Skill", CONTENT_TOP);
   const titleBottom = drawTitle(ctx, t, props.card.title, CONTENT_TOP + 108);
