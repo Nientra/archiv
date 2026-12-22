@@ -725,6 +725,9 @@ export function ProfileView({
           const sectionCards = cards.filter((c) => c.sectionId === section.id);
           const sectionFolders = folders.filter((f) => f.sectionId === section.id && !f.parentId);
           const sectionPosts = proofs.filter((p) => p.sectionId === section.id && !p.folderId);
+          // Proofs that sit in one of this section's folders still belong to the section, so the
+          // header counts them too: "1 folder · 1 proof", not "1 folder · 0".
+          const sectionItems = proofs.filter((p) => p.sectionId === section.id).length + sectionCards.length;
           const verifiedCards = sectionCards.filter((c) => c.verification.status === "verified").length;
           return (
             <section key={section.id} className="profile-section">
@@ -747,7 +750,7 @@ export function ProfileView({
                   <span className="count flex items-center gap-1.5">
                     {section.visibility === "private" ? <Lock size={10} /> : <Globe size={10} />}
                     {sectionFolders.length > 0 ? `${plural(sectionFolders.length, "folder")} · ` : ""}
-                    {sectionCards.length}
+                    {sectionItems === 0 ? 0 : plural(sectionItems, "proof")}
                     {verifiedCards > 0 ? ` · ${verifiedCards} verified` : ""}
                   </span>
                   {isOwner && (
