@@ -184,15 +184,6 @@ export function AddProofForm({
       setError("Give the proof a title — one line about what you did.");
       return;
     }
-    // A proof always lives in a folder: section alone is not a place for it.
-    if (!folderId) {
-      setError(
-        activeSection
-          ? `A proof lives in a folder — make the first one in ${activeSection.title} above.`
-          : "A proof lives in a folder — choose a section and make a folder first.",
-      );
-      return;
-    }
     setSaving(true);
     setError("");
     try {
@@ -406,8 +397,8 @@ export function AddProofForm({
         {sectionFolders.length === 0 && (
           <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>
             {activeSection
-              ? `No folders in ${activeSection.title} yet. Make the first one here and it lands in this form.`
-              : "A proof needs a folder. Create one here and it lands in this form."}
+              ? `No folders in ${activeSection.title} yet. The proof can live directly in the section, or make the first folder here.`
+              : "No folders yet. The proof can live directly in the section, or make the first folder here."}
           </p>
         )}
       </section>
