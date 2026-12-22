@@ -839,7 +839,9 @@ body {
   background:
     radial-gradient(300px 130px at 12% 18%, color-mix(in srgb, var(--panel) 86%, transparent), transparent 70%),
     radial-gradient(340px 160px at 86% 12%, color-mix(in srgb, var(--peach) 82%, transparent), transparent 66%),
-    color-mix(in srgb, var(--panel) 93%, transparent);
+    color-mix(in srgb, var(--panel) 56%, transparent);
+  backdrop-filter: blur(22px) saturate(1.1);
+  -webkit-backdrop-filter: blur(22px) saturate(1.1);
 }
 /* Frosted glass: the photo stays visible through every panel, and a tint plus
    a real blur keeps the type on top readable. One recipe for the whole page. */
