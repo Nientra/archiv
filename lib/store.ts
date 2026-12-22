@@ -42,9 +42,14 @@ export async function loadProof(
   id: string,
   viewerId: string | null,
 ): Promise<{ proof: Proof; folder: Folder | null; profile: Profile; isOwner: boolean } | null> {
-  const bundle = live()
-    ? await sb.loadBundleByUser(viewerId ?? "")
-    : await demo.loadBundleByUser(viewerId ?? "");
+  // No session means no "own" bundle to look in. Asking for one with an
+  // empty id is a uuid error, which used to surface to a logged-out visitor
+  // as a database message instead of the proof (or the public one).
+  const bundle = viewerId
+    ? live()
+      ? await sb.loadBundleByUser(viewerId)
+      : await demo.loadBundleByUser(viewerId)
+    : null;
   if (bundle) {
     const found = bundle.proofs.find((p) => p.id === id);
     if (found) {
