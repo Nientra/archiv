@@ -80,7 +80,7 @@ export default function SignInPage() {
                       required
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
-                      placeholder="mksubash or you@example.com"
+                      placeholder="subashmk or you@example.com"
                       autoComplete="username"
                       autoFocus
                     />
