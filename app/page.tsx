@@ -9,7 +9,7 @@ import { useBundle, useSession } from "@/lib/useArchiv";
 
 // The profile a logged-out visitor sees on the home page. Overridable in
 // Vercel: set NEXT_PUBLIC_OWNER_USERNAME to the owner's username.
-const OWNER_USERNAME = process.env.NEXT_PUBLIC_OWNER_USERNAME || "subash";
+const OWNER_USERNAME = process.env.NEXT_PUBLIC_OWNER_USERNAME || "subashmk";
 
 export default function HomePage() {
   const session = useSession();

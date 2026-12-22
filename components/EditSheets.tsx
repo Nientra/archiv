@@ -4,7 +4,7 @@
 // tapping the photo edits the photo, the pencil by the name edits the name,
 // the goal edits the goal. Each sheet saves just its own fields.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ImagePlus, Loader2, Plus, X } from "lucide-react";
 import { safeUsername } from "@/lib/format";
@@ -301,17 +301,20 @@ export function LinksSheet({
   const [links, setLinks] = useState<ProfileLink[]>(profile.links ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const addedRef = useRef<HTMLDivElement | null>(null);
+  const [addedId, setAddedId] = useState<string | null>(null);
+
+  // A new row is appended below the fold on a phone: bring it into view so
+  // "Add link" visibly does something.
+  useEffect(() => {
+    if (addedId) addedRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [addedId, links.length]);
 
   function addLink() {
-    setLinks((prev) => [
-      ...prev,
-      {
-        id: `link-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-        label: "",
-        url: "",
-        kind: "website",
-      },
-    ]);
+    const id = `link-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    setError("");
+    setLinks((prev) => [...prev, { id, label: "", url: "", kind: "website" }]);
+    setAddedId(id);
   }
 
   function moveLink(index: number, direction: -1 | 1) {
@@ -366,6 +369,7 @@ export function LinksSheet({
         {links.map((link, i) => (
           <div
             key={link.id}
+            ref={link.id === addedId ? addedRef : undefined}
             className="space-y-2 rounded-xl border p-2.5"
             style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
           >

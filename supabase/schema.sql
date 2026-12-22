@@ -401,6 +401,19 @@ create policy proof_photos_read_public_proof on storage.objects
     )
   );
 
+-- The profile photo, banner and background are shown on the profile itself, so
+-- a visitor may read them. Proof photos keep their own rules below.
+drop policy if exists proof_photos_read_public_profile_image on storage.objects;
+create policy proof_photos_read_public_profile_image on storage.objects
+  for select using (
+    bucket_id = 'proof-photos'
+    and (
+      name like '%/avatar-%'
+      or name like '%/banner-%'
+      or name like '%/background-%'
+    )
+  );
+
 drop policy if exists proof_photos_insert_own on storage.objects;
 create policy proof_photos_insert_own on storage.objects
   for insert with check (

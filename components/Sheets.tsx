@@ -32,7 +32,10 @@ export function Sheet({
     };
   }, [onClose]);
 
-  return (
+  // Portalled to <body>: inside the profile the sheet sat in a z-10 stacking
+  // context, so the fixed tab bar painted over its bottom and the primary
+  // button was unreachable.
+  return createPortal(
     <div className="sheet-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
@@ -43,7 +46,8 @@ export function Sheet({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
