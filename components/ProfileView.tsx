@@ -338,7 +338,11 @@ export function ProfileView({
   );
 
   return (
-    <div data-theme={profile.theme} className="profile-page relative pt-3 pb-2">
+    <div
+      data-theme={profile.theme}
+      data-has-bg={profile.background === "custom" && profile.backgroundUrl ? "true" : undefined}
+      className="profile-page relative pt-3 pb-2"
+    >
       {/* Full-page background: a fixed layer behind the whole profile, so the
           background covers the viewport — including while scrolling — instead
           of sitting only on this box. The content below sits above it. */}
@@ -352,7 +356,7 @@ export function ProfileView({
         }
         aria-hidden="true"
       />
-      <div className="relative z-10 space-y-5">
+      <div className="profile-body relative z-10 space-y-5">
         {error && (
           <div className="px-4">
             <ErrorLine message={error} />

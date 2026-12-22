@@ -787,3 +787,46 @@ body {
   .stat-row { max-width: 620px; }
   .action-row { max-width: 620px; }
 }
+
+/* ------------------------------------------- readable over a background photo
+   The image is the point, so it stays strongest in the header. Below it the
+   content gets a soft scrim, and every piece of text sits on a real surface:
+   headings on their own bar, cards near-opaque. Applies at any strength. */
+.profile-page[data-has-bg="true"] .profile-body {
+  background: linear-gradient(
+    180deg,
+    transparent 0,
+    transparent 118px,
+    color-mix(in srgb, var(--bg) 58%, transparent) 240px,
+    color-mix(in srgb, var(--bg) 70%, transparent) 100%
+  );
+  border-radius: 20px;
+}
+.profile-page[data-has-bg="true"] .banner {
+  background:
+    radial-gradient(300px 130px at 12% 18%, color-mix(in srgb, var(--panel) 86%, transparent), transparent 70%),
+    radial-gradient(340px 160px at 86% 12%, color-mix(in srgb, var(--peach) 82%, transparent), transparent 66%),
+    color-mix(in srgb, var(--panel) 93%, transparent);
+}
+.profile-page[data-has-bg="true"] .card {
+  background: color-mix(in srgb, var(--panel) 97%, transparent);
+}
+.profile-page[data-has-bg="true"] .row-head {
+  margin: 0 16px 10px;
+  padding: 7px 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--line) 92%, transparent);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.profile-page[data-has-bg="true"] .chip.add,
+.profile-page[data-has-bg="true"] .day-pill,
+.profile-page[data-has-bg="true"] .day-proof,
+.profile-page[data-has-bg="true"] .person-card,
+.profile-page[data-has-bg="true"] .head-btn,
+.profile-page[data-has-bg="true"] .head-add {
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+}
+.profile-page[data-has-bg="true"] .row-head h2 { color: var(--text); }
+.profile-page[data-has-bg="true"] .row-head .count { color: var(--muted); }
