@@ -1021,3 +1021,24 @@ html.dark .profile-page[data-has-bg="true"] .banner p {
 .profile-page[data-has-bg="true"] .banner p {
   color: var(--text);
 }
+
+/* The Skills count line ("1 folder · See all") had the same problem as the name
+   block on a phone: muted ink on the brightest cloud. Same treatment, no panel:
+   ink colour, heavier, stronger halo. "See all" loses its accent here because
+   the accent sat at roughly 2.6:1 on that cloud. */
+.profile-page[data-has-bg="true"] .row-head .count,
+.profile-page[data-has-bg="true"] .row-head .head-link {
+  color: var(--text);
+  font-weight: 600;
+  text-shadow:
+    0 1px 2px color-mix(in srgb, var(--bg) 100%, transparent),
+    0 0 10px color-mix(in srgb, var(--bg) 94%, transparent),
+    0 0 24px color-mix(in srgb, var(--bg) 82%, transparent);
+}
+html.dark .profile-page[data-has-bg="true"] .row-head .count,
+html.dark .profile-page[data-has-bg="true"] .row-head .head-link {
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.94),
+    0 0 10px rgba(0, 0, 0, 0.86),
+    0 0 24px rgba(0, 0, 0, 0.72);
+}
