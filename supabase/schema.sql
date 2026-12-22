@@ -272,19 +272,34 @@ create policy follows_delete_own on public.follows
   for delete using (follower_id = auth.uid());
 
 -- ---------------------------------------------------------------------------
--- Storage: proof photos, scoped to <uid>/…
+-- Storage: proof photos. The bucket is PRIVATE. A photo is never served by a
+-- plain public URL; the app asks for a short-lived signed URL per render.
+-- Objects live under <uid>/…; the owner reads and writes their own objects,
+-- and anyone can read the object that is the photo of a proof marked public.
 -- ---------------------------------------------------------------------------
 insert into storage.buckets (id, name, public)
-values ('proof-photos', 'proof-photos', true)
-on conflict (id) do nothing;
+values ('proof-photos', 'proof-photos', false)
+on conflict (id) do update set public = false;
 
--- Public bucket = files are served by URL. Listing is still restricted: only
--- your own folder can be listed through the API.
 drop policy if exists proof_photos_read_own on storage.objects;
 create policy proof_photos_read_own on storage.objects
   for select using (
     bucket_id = 'proof-photos'
     and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+-- A public proof's photo is readable by anyone, because the proof itself is.
+-- A private proof's photo is not in this set: that object stays owner-only.
+drop policy if exists proof_photos_read_public_proof on storage.objects;
+create policy proof_photos_read_public_proof on storage.objects
+  for select using (
+    bucket_id = 'proof-photos'
+    and exists (
+      select 1
+      from public.proofs p
+      where p.photo_url = storage.objects.name
+        and p.visibility = 'public'
+    )
   );
 
 drop policy if exists proof_photos_insert_own on storage.objects;

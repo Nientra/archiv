@@ -196,13 +196,33 @@ async function bundleFor(profileRow: Row, viewerId: string | null): Promise<Prof
   if (cardsRes.error) throw new Error(cardsRes.error.message);
   if (proofsRes.error) throw new Error(proofsRes.error.message);
 
+  const proofs = (proofsRes.data ?? []).map((r) => mapProof(r as Row));
+  await attachPhotoUrls(proofs);
+
   return {
     profile,
     folders: (foldersRes.data ?? []).map((r) => mapFolder(r as Row)),
     sections,
     cards: (cardsRes.data ?? []).map((r) => mapCard(r as Row)),
-    proofs: (proofsRes.data ?? []).map((r) => mapProof(r as Row)),
+    proofs,
   };
+}
+
+// The bucket is private: a photo is only ever served through a short-lived
+// signed URL. The storage policies decide whether this viewer may have one —
+// the owner for their own objects, anyone for the photo of a public proof.
+// A viewer allowed nothing gets null, so the card renders without it.
+async function attachPhotoUrls(proofs: Proof[]): Promise<void> {
+  const db = client();
+  await Promise.all(
+    proofs.map(async (proof) => {
+      const stored = proof.photoUrl;
+      if (!stored) return;
+      if (/^(https?:|data:)/.test(stored)) return; // demo data URL or a legacy public URL
+      const { data, error } = await db.storage.from(BUCKET).createSignedUrl(stored, 60 * 60);
+      proof.photoUrl = error || !data ? null : data.signedUrl;
+    }),
+  );
 }
 
 export async function loadBundle(
@@ -454,7 +474,7 @@ export async function togglePin(id: string): Promise<void> {
   if (updateError) throw new Error(updateError.message);
 }
 
-/** Uploads to <uid>/<file> and returns the public URL. Throws with a usable message. */
+/** Uploads to <uid>/<file> and returns the object path, not a URL. Throws with a usable message. */
 export async function uploadPhoto(userId: string, blob: Blob): Promise<string> {
   const db = client();
   const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
@@ -470,8 +490,7 @@ export async function uploadPhoto(userId: string, blob: Blob): Promise<string> {
     }
     throw new Error(`Photo upload failed: ${error.message}`);
   }
-  const { data } = db.storage.from(BUCKET).getPublicUrl(path);
-  return data.publicUrl;
+  return path;
 }
 
 export async function loadProofById(
