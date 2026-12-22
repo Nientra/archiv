@@ -204,6 +204,7 @@ export function AddProofForm({
       const photoUrl: string | null = uploaded[0] ?? null;
       const proof = await store.addProof(userId, {
         folderId,
+        sectionId: sectionId ?? undefined,
         title: title.trim(),
         description: description.trim(),
         photoUrl,

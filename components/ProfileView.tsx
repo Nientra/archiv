@@ -701,8 +701,16 @@ export function ProfileView({
           const sectionFolders = folders.filter((f) => f.sectionId === section.id && !f.parentId);
           const sectionPosts = proofs.filter((p) => p.sectionId === section.id && !p.folderId);
           // Proofs that sit in one of this section's folders still belong to the section, so the
-          // header counts them too: "1 folder · 1 proof", not "1 folder · 0".
-          const sectionItems = proofs.filter((p) => p.sectionId === section.id).length + sectionCards.length;
+          // header counts them too: "1 folder · 1 proof", not "1 folder · 0". A proof knows its
+          // section directly only when it is unfiled, so walk the folders as well.
+          const sectionFolderIds = new Set(sectionFolders.map((f) => f.id));
+          for (const f of folders) {
+            if (f.sectionId === section.id) sectionFolderIds.add(f.id);
+            if (f.parentId && sectionFolderIds.has(f.parentId)) sectionFolderIds.add(f.id);
+          }
+          const sectionItems =
+            proofs.filter((p) => (p.sectionId === section.id && !p.folderId) || (p.folderId && sectionFolderIds.has(p.folderId)))
+              .length + sectionCards.length;
           const verifiedCards = sectionCards.filter((c) => c.verification.status === "verified").length;
           return (
             <section key={section.id} className="profile-section">
