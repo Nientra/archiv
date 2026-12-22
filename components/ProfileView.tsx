@@ -554,7 +554,7 @@ export function ProfileView({
               )
             )}
 
-            <div className="mt-4 flex items-start">
+            <div className="stat-row mt-4 flex items-start">
               <div className="flex-1">
                 <div className="serif text-[23px] font-semibold leading-none">{folders.length}</div>
                 <div className="label mt-1.5">Skills</div>
@@ -609,7 +609,7 @@ export function ProfileView({
               )
             )}
 
-            <div className="mt-4 flex gap-2">
+            <div className="action-row mt-4 flex gap-2">
               {!isOwner && (
                 <button
                   type="button"

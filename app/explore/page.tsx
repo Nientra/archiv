@@ -8,6 +8,29 @@ import { formatDateLabel, initials } from "@/lib/format";
 import * as store from "@/lib/store";
 import type { ExploreProof, PublicPerson } from "@/lib/types";
 
+/** One discover tile: the photo if it loads, a marked placeholder if it does not. */
+function DiscoverThumb({ proof }: { proof: ExploreProof }) {
+  const [broken, setBroken] = useState(false);
+  const showPhoto = Boolean(proof.photoUrl) && !broken;
+  return (
+    <span className={`discover-media ${showPhoto ? "" : "empty"}`}>
+      {showPhoto ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={proof.photoUrl as string} alt="" loading="lazy" onError={() => setBroken(true)} />
+      ) : (
+        <span className="discover-empty" aria-hidden>
+          {proof.title.slice(0, 1).toUpperCase()}
+        </span>
+      )}
+      {proof.verified && (
+        <span className="discover-tick" title="Verified against its source">
+          <BadgeCheck size={13} />
+        </span>
+      )}
+    </span>
+  );
+}
+
 export default function ExplorePage() {
   const [query, setQuery] = useState("");
   const [people, setPeople] = useState<PublicPerson[]>([]);
@@ -125,19 +148,7 @@ export default function ExplorePage() {
             <div className="grid grid-cols-2 gap-3 px-4 md:grid-cols-4 lg:grid-cols-5">
               {proofs.map((proof) => (
                 <Link key={proof.id} href={`/p/${proof.id}`} className="discover-card">
-                  <span className="discover-media">
-                    {proof.photoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={proof.photoUrl} alt="" loading="lazy" />
-                    ) : (
-                      <span className="discover-empty">{proof.title.slice(0, 1).toUpperCase()}</span>
-                    )}
-                    {proof.verified && (
-                      <span className="discover-tick" title="Verified against its source">
-                        <BadgeCheck size={13} />
-                      </span>
-                    )}
-                  </span>
+                  <DiscoverThumb proof={proof} />
                   <span className="discover-body">
                     <span className="discover-title">{proof.title}</span>
                     <span className="mono discover-meta">
