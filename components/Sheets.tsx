@@ -500,7 +500,8 @@ export function EditProfileSheet({
             <div key={link.id} className="mt-2 space-y-2 rounded-xl border p-2.5" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
               <div className="flex gap-2">
                 <select
-                  className="field w-[110px] shrink-0"
+                  className="field shrink-0"
+                  style={{ width: 110 }}
                   value={link.kind}
                   onChange={(e) =>
                     setLinks((prev) => prev.map((l) => (l.id === link.id ? { ...l, kind: e.target.value as ProfileLink["kind"] } : l)))

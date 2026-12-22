@@ -375,7 +375,8 @@ export function LinksSheet({
           >
             <div className="flex gap-2">
               <select
-                className="field w-[110px] shrink-0"
+                className="field shrink-0"
+                style={{ width: 110 }}
                 value={link.kind}
                 onChange={(e) =>
                   setLinks((prev) =>
