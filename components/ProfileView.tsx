@@ -402,7 +402,7 @@ export function ProfileView({
                 )}
               </span>
 
-              <div className="min-w-0 flex-1 pt-1">
+              <div className="name-block min-w-0 flex-1 pt-1">
                 <h1 className="serif flex items-start gap-1.5 text-[22px] font-semibold leading-[1.08] md:text-[26px]">
                   <span className="min-w-0 break-words">{profile.name || "Your name"}</span>
                   {tick && (
