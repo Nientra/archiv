@@ -285,8 +285,8 @@ export function ProfileView({
             )}
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="serif flex items-center gap-1.5 text-[26px] font-semibold leading-[1.08]">
-              <span className="truncate">{profile.name || "Your name"}</span>
+            <h1 className="serif flex items-center gap-1.5 text-[22px] font-semibold leading-[1.08] md:text-[26px]">
+              <span className="min-w-0 break-words">{profile.name || "Your name"}</span>
               {tick && (
                 <svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-label="Has a verified proof" role="img" className="shrink-0">
                   <path
