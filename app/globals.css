@@ -786,6 +786,39 @@ body {
 @media (min-width: 900px) {
   .stat-row { max-width: 620px; }
   .action-row { max-width: 620px; }
+
+  /* A full-width strip left the three icons stranded in the far corners of a
+     wide window. On a desktop the bar becomes one compact floating pill. */
+  .tabbar {
+    left: 50%;
+    right: auto;
+    bottom: 18px;
+    transform: translateX(-50%);
+    width: min(480px, calc(100vw - 48px));
+    justify-content: space-around;
+    gap: 4px;
+    padding: 8px 14px;
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    box-shadow: 0 14px 34px rgba(60, 40, 20, 0.16);
+  }
+  .tabbar .tab {
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+  }
+  .tabbar .tab.on {
+    background: color-mix(in srgb, var(--peach) 92%, transparent);
+  }
+  .tabbar .tab-add {
+    width: 44px;
+    height: 44px;
+    margin-top: 0;
+  }
 }
 
 /* ------------------------------------------- readable over a background photo
