@@ -37,7 +37,7 @@ export function FolderCard({
       </div>
       <div className="p-[9px] pb-[10px]">
         <div className="truncate text-[12px] font-semibold leading-tight">{folder.name}</div>
-        <div className="mt-1 text-[10px]" style={{ color: "var(--muted)" }}>
+        <div className="mt-1 text-[10px] folder-meta">
           {proofs === 1 ? "1 proof" : `${proofs} proofs`}
           {verified > 0 && (
             <>

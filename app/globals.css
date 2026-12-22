@@ -1148,3 +1148,16 @@ html.dark .profile-page[data-has-bg="true"] .name-block {
 .profile-page[data-has-bg="true"] .row {
   padding-top: 4px;
 }
+
+/* The smallest labels still faded on a bright cloud: 9.5px mono in a muted
+   tone has no edge at that size. Over a photo they take full ink and a
+   heavier weight instead of a bigger halo — no panel comes back. */
+.folder-meta { color: var(--muted); }
+.profile-page[data-has-bg="true"] .count,
+.profile-page[data-has-bg="true"] .head-link,
+.profile-page[data-has-bg="true"] .day-pill .dw,
+.profile-page[data-has-bg="true"] .folder-meta {
+  color: var(--text);
+  font-weight: 700;
+}
+.profile-page[data-has-bg="true"] .day-pill .dn { font-weight: 800; }
