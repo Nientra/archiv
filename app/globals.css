@@ -845,8 +845,8 @@ body {
    a real blur keeps the type on top readable. One recipe for the whole page. */
 .profile-page[data-has-bg="true"] .card,
 .profile-page[data-has-bg="true"] .glass {
-  background: color-mix(in srgb, var(--panel) 62%, transparent);
-  backdrop-filter: blur(20px) saturate(1.12);
+  background: color-mix(in srgb, var(--panel) 54%, transparent);
+  backdrop-filter: blur(22px) saturate(1.1);
   -webkit-backdrop-filter: blur(20px) saturate(1.12);
   border-color: color-mix(in srgb, var(--line) 70%, transparent);
 }
@@ -855,8 +855,8 @@ body {
   padding: 7px 12px;
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-  background: color-mix(in srgb, var(--panel) 58%, transparent);
-  backdrop-filter: blur(16px) saturate(1.12);
+  background: color-mix(in srgb, var(--panel) 50%, transparent);
+  backdrop-filter: blur(18px) saturate(1.1);
   -webkit-backdrop-filter: blur(16px) saturate(1.12);
 }
 .profile-page[data-has-bg="true"] .chip.add,
