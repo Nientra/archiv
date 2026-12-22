@@ -176,12 +176,47 @@ export function ProfileView({
 
   const isFollowing = following ?? false;
 
+  useEffect(() => {
+    const root = document.documentElement;
+    const previousTheme = root.dataset.theme;
+    const hadDark = root.classList.contains("dark");
+    root.dataset.theme = profile.theme;
+    if (profile.themeMode === "dark") root.classList.add("dark");
+    else root.classList.remove("dark");
+    return () => {
+      if (previousTheme) root.dataset.theme = previousTheme;
+      else delete root.dataset.theme;
+      root.classList.toggle("dark", hadDark);
+    };
+  }, [profile.theme, profile.themeMode]);
+
   function openProof(proof: Proof) {
     window.location.href = `/p/${proof.id}`;
   }
 
+  const bgClass =
+    profile.background === "custom" && profile.backgroundUrl
+      ? "bg-custom"
+      : profile.background === "plain"
+        ? "bg-plain"
+        : profile.background === "dots"
+          ? "bg-dots"
+          : profile.background === "lines"
+            ? "bg-lines"
+            : profile.background === "sunrise"
+              ? "bg-sunrise"
+              : "bg-paper";
+
   return (
-    <div className="space-y-5 pt-3">
+    <div
+      data-theme={profile.theme}
+      className={`relative -mx-4 space-y-5 px-4 pt-3 pb-4 ${bgClass}`}
+      style={
+        profile.background === "custom" && profile.backgroundUrl
+          ? { backgroundImage: `url(${profile.backgroundUrl})` }
+          : undefined
+      }
+    >
       {error && (
         <div className="px-4">
           <ErrorLine message={error} />
@@ -206,9 +241,18 @@ export function ProfileView({
       )}
 
       {/* ---------------------------------------------------------- banner */}
-      <section className="banner rise mx-4 p-4">
-        <div className="flex items-start gap-3">
-          <span className="avatar-ring">
+      <section className="banner rise mx-4 overflow-hidden p-4 md:p-6">
+        {profile.bannerUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={profile.bannerUrl}
+            alt=""
+            className="-mx-4 -mt-4 mb-4 h-28 w-[calc(100%+2rem)] max-w-none object-cover md:-mx-6 md:-mt-6 md:mb-6 md:h-48 md:w-[calc(100%+3rem)]"
+            style={{ borderBottom: "1px solid var(--line)" }}
+          />
+        )}
+        <div className="flex items-start gap-3 md:gap-5">
+          <span className={`avatar-ring ${profile.bannerUrl ? "-mt-12 md:-mt-16" : ""}`}>
             {profile.avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={profile.avatarUrl} alt={profile.name} className="avatar" />

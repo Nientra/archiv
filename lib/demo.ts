@@ -49,6 +49,11 @@ function emptyState(): DemoState {
       bio: "",
       location: "",
       avatarUrl: null,
+      bannerUrl: null,
+      theme: "warm",
+      themeMode: "light",
+      background: "paper",
+      backgroundUrl: null,
       goalTitle: "",
       goalProgress: 0,
       joinedLabel: joinedLabel(),
@@ -348,6 +353,10 @@ export async function togglePin(id: string): Promise<void> {
 
 /** Demo mode has no bucket: the compressed data URL is the photo. */
 export async function uploadPhoto(_userId: string, dataUrl: string): Promise<string> {
+  return dataUrl;
+}
+
+export async function uploadProfileImage(_userId: string, dataUrl: string): Promise<string> {
   return dataUrl;
 }
 

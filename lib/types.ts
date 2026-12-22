@@ -17,6 +17,9 @@ export interface Verification {
   checkedAt?: string;
 }
 
+export type ThemeName = "warm" | "slate" | "moss" | "ink";
+export type BackgroundName = "paper" | "plain" | "dots" | "lines" | "sunrise" | "custom";
+
 export interface Profile {
   id: string;
   username: string;
@@ -24,6 +27,11 @@ export interface Profile {
   bio: string;
   location: string;
   avatarUrl: string | null;
+  bannerUrl: string | null;
+  theme: ThemeName;
+  themeMode: "light" | "dark";
+  background: BackgroundName;
+  backgroundUrl: string | null;
   goalTitle: string;
   goalProgress: number;
   joinedLabel: string;

@@ -177,6 +177,14 @@ export async function uploadPhoto(
   return live() ? sb.uploadPhoto(userId, photo.blob) : demo.uploadPhoto(userId, photo.dataUrl);
 }
 
+export async function uploadProfileImage(
+  userId: string,
+  image: { blob: Blob; dataUrl: string },
+  kind: "avatar" | "banner" | "background",
+): Promise<string> {
+  return live() ? sb.uploadProfileImage(userId, image.blob, kind) : demo.uploadProfileImage(userId, image.dataUrl);
+}
+
 export async function loadReactionCounts(
   proofIds: string[],
 ): Promise<Record<string, { likes: number; saves: number }>> {

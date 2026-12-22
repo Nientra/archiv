@@ -50,7 +50,7 @@ export default function SignInPage() {
   return (
     <>
       <TopBar back="/" title="Sign in" right={<ThemeToggle />} />
-      <div className="mx-4 mt-6">
+      <div className="mx-auto mt-6 max-w-[560px] px-4">
         <div className="card p-5">
           <ShieldCheck size={22} style={{ color: "var(--accent)" }} />
           <h1 className="serif mt-3 text-2xl font-semibold">Sign in to Archiv</h1>

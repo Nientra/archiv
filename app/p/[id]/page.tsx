@@ -208,8 +208,9 @@ export default function ProofPage() {
           )}
         </div>
 
-        {/* the photos, full-bleed; swipe when there is more than one */}
-        <div className="mt-3 overflow-hidden rounded-2xl">
+        {/* the photos, full-bleed on a phone; on a laptop they sit on the left
+            and the caption and actions run down the right */}
+        <div className="mt-3 overflow-hidden rounded-2xl lg:float-left lg:mb-3 lg:mr-8 lg:w-[54%]">
           {photos.length > 0 ? (
             <>
               <div className="scroll-row" style={{ display: "flex", overflowX: "auto", scrollSnapType: "x mandatory" }}>
@@ -222,6 +223,7 @@ export default function ProofPage() {
                     onScroll={() => setPhotoIndex(index)}
                     className="w-full flex-none object-cover"
                     style={{ maxHeight: 420, scrollSnapAlign: "start" }}
+                    loading="lazy"
                   />
                 ))}
               </div>

@@ -459,3 +459,92 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .rise { animation: none; }
 }
+
+/* ---------------------------------------------------------------- themes */
+/* Four presets, each with a light and a dark palette. The warm paper default
+   is the first one, so a profile that never picks a theme looks unchanged. */
+[data-theme="warm"] {
+  --bg: #fdf6ec; --panel: #fffdf8; --panel-2: #fdf1e0;
+  --text: #2c1a12; --text-soft: #54382a; --muted: #8a6a52; --muted-2: #a8846a;
+  --line: #f0ddc4; --line-2: #e6d0b4;
+  --accent: #e07a3f; --accent-deep: #d96f2a; --peach: #fdeede;
+  --sage: #5d9151; --sage-bg: #eef4e8; --sage-line: #cfdfc4; --sage-ink: #4c7a3f;
+}
+[data-theme="slate"] {
+  --bg: #f4f6fa; --panel: #ffffff; --panel-2: #eef2f8;
+  --text: #16202e; --text-soft: #2c3a4d; --muted: #5b6b80; --muted-2: #7a889b;
+  --line: #dde4ee; --line-2: #cbd5e3;
+  --accent: #2f6fed; --accent-deep: #2258c4; --peach: #e8effd;
+  --sage: #2f8f6a; --sage-bg: #e6f4ee; --sage-line: #c3e3d5; --sage-ink: #1f6a4d;
+}
+[data-theme="moss"] {
+  --bg: #f4f7ee; --panel: #fdfef9; --panel-2: #eaf0df;
+  --text: #1c2418; --text-soft: #33402c; --muted: #5c6b51; --muted-2: #7b8a6e;
+  --line: #dfe6d2; --line-2: #ccd7bb;
+  --accent: #4f7f2e; --accent-deep: #3d6622; --peach: #eaf2dd;
+  --sage: #4f7f2e; --sage-bg: #e9f1dd; --sage-line: #cbdab4; --sage-ink: #38571f;
+}
+[data-theme="ink"] {
+  --bg: #f7f7f5; --panel: #ffffff; --panel-2: #efefec;
+  --text: #141414; --text-soft: #333333; --muted: #5c5c5c; --muted-2: #7a7a7a;
+  --line: #e2e2de; --line-2: #cfcfc9;
+  --accent: #1f1f1f; --accent-deep: #000000; --peach: #ececea;
+  --sage: #2f6b3f; --sage-bg: #e9f2ea; --sage-line: #c6dcc9; --sage-ink: #245030;
+}
+
+.dark [data-theme="warm"], [data-theme="warm"].dark {
+  --bg: #201710; --panel: #2a1f17; --panel-2: #33251b;
+  --text: #f7ecdd; --text-soft: #e3d2bf; --muted: #bda58d; --muted-2: #a18972;
+  --line: #4a382a; --line-2: #5b4635;
+  --accent: #f0975c; --accent-deep: #f6ab77; --peach: #3a2a1e;
+  --sage: #8fbf7e; --sage-bg: #2c3a26; --sage-line: #43563a; --sage-ink: #b6d9a8;
+}
+.dark [data-theme="slate"], [data-theme="slate"].dark {
+  --bg: #0f1723; --panel: #16202e; --panel-2: #1d2a3b;
+  --text: #eaf0f9; --text-soft: #cfdcec; --muted: #9fb0c6; --muted-2: #8595a9;
+  --line: #2a3a4f; --line-2: #374a63;
+  --accent: #7aa7ff; --accent-deep: #9dbdff; --peach: #1e2c42;
+  --sage: #6fd3a8; --sage-bg: #162e26; --sage-line: #26473a; --sage-ink: #a9e6cd;
+}
+.dark [data-theme="moss"], [data-theme="moss"].dark {
+  --bg: #131a11; --panel: #1a2317; --panel-2: #212c1d;
+  --text: #eef4e6; --text-soft: #d5e0c8; --muted: #a6b79a; --muted-2: #8b9c80;
+  --line: #2d3a27; --line-2: #3b4b33;
+  --accent: #9ccb6a; --accent-deep: #b6dc8c; --peach: #25301e;
+  --sage: #9ccb6a; --sage-bg: #22301b; --sage-line: #34471f; --sage-ink: #cbe9a8;
+}
+.dark [data-theme="ink"], [data-theme="ink"].dark {
+  --bg: #0d0d0d; --panel: #161616; --panel-2: #1e1e1e;
+  --text: #f4f4f4; --text-soft: #d9d9d9; --muted: #a6a6a6; --muted-2: #8c8c8c;
+  --line: #2c2c2c; --line-2: #3a3a3a;
+  --accent: #f0f0f0; --accent-deep: #ffffff; --peach: #232323;
+  --sage: #8fd39a; --sage-bg: #1b2a1e; --sage-line: #2c4231; --sage-ink: #b7e6c0;
+}
+
+/* ------------------------------------------------------------- backgrounds */
+.bg-paper { background: radial-gradient(760px 340px at 88% -6%, rgba(249,196,158,0.5), transparent 62%),
+  radial-gradient(620px 320px at -12% 14%, rgba(211,226,200,0.45), transparent 58%),
+  radial-gradient(700px 420px at 50% 108%, rgba(242,205,126,0.3), transparent 62%), var(--bg); }
+.bg-plain { background: var(--bg); }
+.bg-dots { background: radial-gradient(circle at 1px 1px, var(--line-2) 1.1px, transparent 0) 0 0/22px 22px, var(--bg); }
+.bg-lines { background: repeating-linear-gradient(0deg, var(--panel-2) 0 1px, transparent 1px 26px), var(--bg); }
+.bg-sunrise { background: linear-gradient(180deg, var(--peach) 0%, var(--bg) 46%, var(--panel-2) 100%); }
+.bg-custom { background-size: cover; background-position: center; background-attachment: scroll; }
+.bg-custom::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 62%, transparent) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 100%);
+}
+
+/* ---------------------------------------------------------------- desktop */
+@media (min-width: 900px) {
+  .shell { max-width: 1040px; }
+  .row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+    overflow: visible;
+    padding: 2px 16px 4px;
+    align-items: stretch;
+  }
+  .row > * { width: auto !important; max-width: 100%; }
+  .tabbar { max-width: 1040px; }
+}

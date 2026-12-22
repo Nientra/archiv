@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { safeUsername } from "@/lib/format";
+import { compressPhoto } from "@/lib/image";
+import * as store from "@/lib/store";
 import type { Folder, Profile, Section, Verification, Visibility } from "@/lib/types";
 import { ACCENTS } from "@/lib/types";
 import { verifyGithub } from "@/lib/verify";
@@ -102,7 +104,6 @@ export function FolderSheet({
   const [color, setColor] = useState(folder?.color ?? SWATCHES[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
@@ -165,7 +166,6 @@ export function SectionSheet({
   const [visibility, setVisibility] = useState<Visibility>("private");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
@@ -353,6 +353,33 @@ export function EditProfileSheet({
   const [goalProgress, setGoalProgress] = useState(profile.goalProgress);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [look, setLook] = useState<"theme" | "background" | "images">("theme");
+  const [uploading, setUploading] = useState("");
+
+  async function apply(patch: Partial<Profile>) {
+    setError("");
+    try {
+      await onSave(patch);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save that.");
+    }
+  }
+
+  async function uploadImage(kind: "avatar" | "banner" | "background", file: File) {
+    setUploading(kind);
+    setError("");
+    try {
+      const photo = await compressPhoto(file);
+      const path = await store.uploadProfileImage(profile.id, photo, kind);
+      if (kind === "avatar") await apply({ avatarUrl: path });
+      else if (kind === "banner") await apply({ bannerUrl: path });
+      else await apply({ background: "custom", backgroundUrl: path });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload that image.");
+    } finally {
+      setUploading("");
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -415,6 +442,165 @@ export function EditProfileSheet({
             <input className="field mt-1.5" type="number" min={0} max={100} value={goalProgress} onChange={(e) => setGoalProgress(Number(e.target.value))} />
           </div>
         </div>
+        <div className="rounded-xl border p-3" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+          <p className="label">Look</p>
+          <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg p-1" style={{ background: "var(--panel)" }}>
+            {(["theme", "background", "images"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setLook(tab)}
+                className="rounded-md py-1.5 text-[11.5px] font-semibold capitalize"
+                style={look === tab ? { background: "var(--panel-2)", color: "var(--text)" } : { color: "var(--muted)" }}
+              >
+                {tab === "images" ? "Photo & banner" : tab}
+              </button>
+            ))}
+          </div>
+
+          {look === "theme" && (
+            <div className="mt-3">
+              <div className="flex gap-2">
+                {([
+                  ["warm", "#e07a3f"],
+                  ["slate", "#2f6fed"],
+                  ["moss", "#4f7f2e"],
+                  ["ink", "#1f1f1f"],
+                ] as const).map(([name, color]) => (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => void apply({ theme: name })}
+                    aria-label={`Theme ${name}`}
+                    className="flex h-9 flex-1 items-center justify-center rounded-lg border text-[11px] font-semibold capitalize"
+                    style={{
+                      background: color,
+                      color: "#fff",
+                      borderColor: profile.theme === name ? "var(--text)" : "transparent",
+                      outline: profile.theme === name ? "2px solid var(--text)" : "none",
+                      outlineOffset: 1,
+                    }}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-2">
+                {(["light", "dark"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => void apply({ themeMode: mode })}
+                    className="flex-1 rounded-lg border py-1.5 text-[11.5px] font-semibold capitalize"
+                    style={{
+                      borderColor: "var(--line)",
+                      background: profile.themeMode === mode ? "var(--accent)" : "var(--panel)",
+                      color: profile.themeMode === mode ? "#fff" : "var(--text)",
+                    }}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {look === "background" && (
+            <div className="mt-3">
+              <div className="grid grid-cols-5 gap-2">
+                {([
+                  ["paper", "Paper"],
+                  ["plain", "Plain"],
+                  ["dots", "Dots"],
+                  ["lines", "Lines"],
+                  ["sunrise", "Sunrise"],
+                ] as const).map(([name, label]) => (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => void apply({ background: name })}
+                    className={`h-12 rounded-lg border text-[9.5px] font-semibold bg-${name}`}
+                    style={{
+                      borderColor: profile.background === name ? "var(--accent)" : "var(--line)",
+                      color: "var(--text)",
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-2">
+                <label className="btn flex-1 cursor-pointer text-center text-[12px]">
+                  {uploading === "background" ? <Loader2 size={14} className="animate-spin" /> : null}
+                  Upload your own
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) void uploadImage("background", file);
+                    }}
+                  />
+                </label>
+                {profile.backgroundUrl && (
+                  <button type="button" className="btn" onClick={() => void apply({ background: "paper", backgroundUrl: null })}>
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {look === "images" && (
+            <div className="mt-3 space-y-2">
+              <label className="btn w-full cursor-pointer text-center text-[12px]">
+                {uploading === "avatar" ? <Loader2 size={14} className="animate-spin" /> : null}
+                {profile.avatarUrl ? "Replace profile photo" : "Add a profile photo"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void uploadImage("avatar", file);
+                  }}
+                />
+              </label>
+              {profile.avatarUrl && (
+                <button type="button" className="btn w-full text-[12px]" onClick={() => void apply({ avatarUrl: null })}>
+                  Remove profile photo
+                </button>
+              )}
+              <label className="btn w-full cursor-pointer text-center text-[12px]">
+                {uploading === "banner" ? <Loader2 size={14} className="animate-spin" /> : null}
+                {profile.bannerUrl ? "Replace banner" : "Add a banner"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void uploadImage("banner", file);
+                  }}
+                />
+              </label>
+              {profile.bannerUrl && (
+                <button type="button" className="btn w-full text-[12px]" onClick={() => void apply({ bannerUrl: null })}>
+                  Remove banner
+                </button>
+              )}
+              <p className="text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
+                Photos are cropped to the frame, resized before upload, and kept private — only people who can see your
+                profile get a signed link.
+              </p>
+            </div>
+          )}
+        </div>
+
         <ErrorLine message={error} />
         <button type="submit" disabled={busy} className="btn fill w-full">
           {busy ? <Loader2 size={16} className="animate-spin" /> : null}

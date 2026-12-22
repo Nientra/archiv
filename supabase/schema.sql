@@ -420,3 +420,13 @@ create policy proof_photos_delete_own on storage.objects
 -- ---------------------------------------------------------------------------
 -- Anything inserted here would show up on a real profile as if it were a real
 -- record. A new account starts empty and fills itself with proofs it earned.
+
+
+-- ---------------------------------------------------------------------------
+-- Profile look: theme, background, banner and photo (Dec 2026)
+-- ---------------------------------------------------------------------------
+alter table public.profiles add column if not exists theme text not null default 'warm';
+alter table public.profiles add column if not exists theme_mode text not null default 'light';
+alter table public.profiles add column if not exists background text not null default 'paper';
+alter table public.profiles add column if not exists background_url text;
+alter table public.profiles add column if not exists banner_url text;

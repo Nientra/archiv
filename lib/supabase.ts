@@ -97,6 +97,11 @@ function mapProfile(row: Row): Profile {
     bio: str(row.bio),
     location: str(row.location),
     avatarUrl: (row.avatar_url as string | null) ?? null,
+    bannerUrl: (row.banner_url as string | null) ?? null,
+    theme: (row.theme as Profile["theme"]) ?? "warm",
+    themeMode: (row.theme_mode as Profile["themeMode"]) ?? "light",
+    background: (row.background as Profile["background"]) ?? "paper",
+    backgroundUrl: (row.background_url as string | null) ?? null,
     goalTitle: str(row.goal_title),
     goalProgress: typeof row.goal_progress === "number" ? row.goal_progress : 0,
     joinedLabel: row.created_at ? joinedLabel(str(row.created_at)) : "",
@@ -203,7 +208,7 @@ async function bundleFor(profileRow: Row, viewerId: string | null): Promise<Prof
   if (proofsRes.error) throw new Error(proofsRes.error.message);
 
   const proofs = (proofsRes.data ?? []).map((r) => mapProof(r as Row));
-  await attachPhotoUrls(proofs);
+  await Promise.all([attachPhotoUrls(proofs), attachProfileAssetUrls(profile)]);
   const reactions = await loadReactionCounts(proofs.map((p) => p.id));
 
   return {
@@ -220,6 +225,34 @@ async function bundleFor(profileRow: Row, viewerId: string | null): Promise<Prof
 // signed URL. The storage policies decide whether this viewer may have one —
 // the owner for their own objects, anyone for the photo of a public proof.
 // A viewer allowed nothing gets null, so the card renders without it.
+/** Banner, avatar and custom background live in the private bucket too. */
+async function attachProfileAssetUrls(profile: Profile): Promise<void> {
+  const db = client();
+  const sign = async (value: string | null): Promise<string | null> => {
+    if (!value) return null;
+    if (/^(https?:|data:)/.test(value)) return value;
+    const { data, error } = await db.storage.from(BUCKET).createSignedUrl(value, 60 * 60);
+    return error || !data ? null : data.signedUrl;
+  };
+  const [avatar, banner, background] = await Promise.all([
+    sign(profile.avatarUrl),
+    sign(profile.bannerUrl),
+    sign(profile.backgroundUrl),
+  ]);
+  profile.avatarUrl = avatar;
+  profile.bannerUrl = banner;
+  profile.backgroundUrl = background;
+}
+
+/** Upload a profile image (avatar, banner or background) into the user's folder. */
+export async function uploadProfileImage(userId: string, blob: Blob, kind: "avatar" | "banner" | "background"): Promise<string> {
+  const db = client();
+  const path = `${userId}/${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  if (error) throw new Error(`Upload failed: ${error.message}`);
+  return path;
+}
+
 async function attachPhotoUrls(proofs: Proof[]): Promise<void> {
   const db = client();
   await Promise.all(
@@ -302,6 +335,11 @@ export async function updateProfile(userId: string, patch: Partial<Profile>): Pr
     dbPatch.goal_progress = Math.max(0, Math.min(100, Math.round(patch.goalProgress)));
   }
   if (patch.avatarUrl !== undefined) dbPatch.avatar_url = patch.avatarUrl;
+  if (patch.bannerUrl !== undefined) dbPatch.banner_url = patch.bannerUrl;
+  if (patch.theme !== undefined) dbPatch.theme = patch.theme;
+  if (patch.themeMode !== undefined) dbPatch.theme_mode = patch.themeMode;
+  if (patch.background !== undefined) dbPatch.background = patch.background;
+  if (patch.backgroundUrl !== undefined) dbPatch.background_url = patch.backgroundUrl;
   const { error } = await client().from("profiles").update(dbPatch).eq("id", userId);
   if (error) throw new Error(error.message);
 }

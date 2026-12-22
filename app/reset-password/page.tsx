@@ -39,7 +39,7 @@ export default function ResetPasswordPage() {
   return (
     <>
       <TopBar back="/signin" title="New password" right={<ThemeToggle />} />
-      <div className="mx-4 mt-6">
+      <div className="mx-auto mt-6 max-w-[560px] px-4">
         <div className="card p-5">
           <KeyRound size={22} style={{ color: "var(--accent)" }} />
           <h1 className="serif mt-3 text-2xl font-semibold">Set a new password</h1>
