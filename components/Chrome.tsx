@@ -3,7 +3,51 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BookOpenText, CalendarDays, ChevronLeft, Moon, Plus, Sun, User, Folder } from "lucide-react";
+import { BookOpenText, CalendarDays, ChevronLeft, Compass, Moon, Plus, Sun } from "lucide-react";
+import { initials } from "@/lib/format";
+
+/**
+ * The owner's face, cached in this browser so the top bar can show it on every
+ * page without loading the whole profile bundle. Signed URLs expire, so a
+ * broken image falls back to initials.
+ */
+const AVATAR_KEY = "archiv-owner-avatar";
+
+export function rememberOwnerAvatar(name: string, url: string | null): void {
+  try {
+    window.localStorage.setItem(AVATAR_KEY, JSON.stringify({ name, url }));
+  } catch {
+    /* private mode — the initials fallback still works */
+  }
+}
+
+export function useOwnerAvatar(): { name: string; url: string | null } | null {
+  const [avatar, setAvatar] = useState<{ name: string; url: string | null } | null>(null);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(AVATAR_KEY);
+      if (raw) setAvatar(JSON.parse(raw) as { name: string; url: string | null });
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  return avatar;
+}
+
+function AvatarLink() {
+  const avatar = useOwnerAvatar();
+  const [broken, setBroken] = useState(false);
+  return (
+    <Link href="/" className="topbar-avatar" aria-label="Your profile" title="Your profile">
+      {avatar?.url && !broken ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={avatar.url} alt="" onError={() => setBroken(true)} />
+      ) : (
+        <span>{initials(avatar?.name || "You")}</span>
+      )}
+    </Link>
+  );
+}
 
 export function TopBar({
   back,
@@ -31,31 +75,34 @@ export function TopBar({
           </Link>
         )}
       </div>
-      <div className="flex items-center gap-2">{right}</div>
+      <div className="flex items-center gap-2">
+        {right}
+        <AvatarLink />
+      </div>
     </header>
   );
 }
 
-const TABS = [
-  { href: "/", label: "Profile", Icon: User },
-  { href: "/skills", label: "Skills", Icon: Folder },
-  { href: "/add", label: "Add", Icon: Plus },
-  { href: "/days", label: "Days", Icon: CalendarDays },
-];
-
+/**
+ * Bottom bar: Explore, a raised add button, Days. The profile lives on the
+ * avatar in the top bar.
+ */
 export function TabBar() {
   const pathname = usePathname();
+  const on = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   return (
     <nav className="tabbar">
-      {TABS.map(({ href, label, Icon }) => {
-        const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
-        return (
-          <Link key={href} href={href} className={`tab ${active ? "on" : ""}`}>
-            <Icon size={17} strokeWidth={active ? 2.1 : 1.7} />
-            {label}
-          </Link>
-        );
-      })}
+      <Link href="/explore" className={`tab ${on("/explore") ? "on" : ""}`}>
+        <Compass size={18} strokeWidth={on("/explore") ? 2.1 : 1.7} />
+        Explore
+      </Link>
+      <Link href="/add" className="tab-add" aria-label="Add a proof" title="Add a proof">
+        <Plus size={26} strokeWidth={2.4} />
+      </Link>
+      <Link href="/days" className={`tab ${on("/days") ? "on" : ""}`}>
+        <CalendarDays size={18} strokeWidth={on("/days") ? 2.1 : 1.7} />
+        Days
+      </Link>
     </nav>
   );
 }

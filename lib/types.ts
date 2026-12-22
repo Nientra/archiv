@@ -20,6 +20,21 @@ export interface Verification {
 export type ThemeName = "warm" | "slate" | "moss" | "ink";
 export type BackgroundName = "paper" | "plain" | "dots" | "lines" | "sunrise" | "custom";
 
+/** How strongly a custom background photo shows through the page. */
+export type BackgroundStrength = "faint" | "balanced" | "bold";
+
+export const BACKGROUND_STRENGTHS: BackgroundStrength[] = ["faint", "balanced", "bold"];
+
+export const BACKGROUND_STRENGTH_LABELS: Record<BackgroundStrength, string> = {
+  faint: "Faint",
+  balanced: "Balanced",
+  bold: "Bold",
+};
+
+export function normalizeBackgroundStrength(v: unknown): BackgroundStrength {
+  return v === "faint" || v === "bold" ? v : "balanced";
+}
+
 export type ProfileLinkKind = "cv" | "website" | "linkedin" | "github" | "x" | "instagram" | "youtube" | "other";
 
 export interface ProfileLink {
@@ -100,6 +115,8 @@ export interface Profile {
   themeMode: "light" | "dark";
   background: BackgroundName;
   backgroundUrl: string | null;
+  /** How much of the background photo survives the wash. */
+  backgroundStrength: BackgroundStrength;
   goalTitle: string;
   goalProgress: number;
   joinedLabel: string;
@@ -179,6 +196,30 @@ export interface ReactionCounts {
 }
 
 export const SELF_VERIFICATION: Verification = { status: "self" };
+
+/** A public profile as the explore page sees it — no private fields. */
+export interface PublicPerson {
+  id: string;
+  username: string;
+  name: string;
+  bio: string;
+  location: string;
+  avatarUrl: string | null;
+  proofs: number;
+  verified: number;
+}
+
+/** A public proof as the explore page sees it. */
+export interface ExploreProof {
+  id: string;
+  title: string;
+  description: string;
+  photoUrl: string | null;
+  date: string;
+  verified: boolean;
+  ownerName: string;
+  ownerUsername: string;
+}
 
 export const ACCENTS: Record<string, string> = {
   sage: "#5d9151",

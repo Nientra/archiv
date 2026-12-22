@@ -17,7 +17,8 @@ import type {
   Visibility,
   ReactionCounts,
 } from "./types";
-import { ACCENTS, SELF_VERIFICATION, normalizeProfileLinks } from "./types";
+import { ACCENTS, SELF_VERIFICATION, normalizeBackgroundStrength, normalizeProfileLinks } from "./types";
+import type { ExploreProof, PublicPerson } from "./types";
 import type { ProofInput } from "./demo";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -102,6 +103,7 @@ function mapProfile(row: Row): Profile {
     themeMode: (row.theme_mode as Profile["themeMode"]) ?? "light",
     background: (row.background as Profile["background"]) ?? "paper",
     backgroundUrl: (row.background_url as string | null) ?? null,
+    backgroundStrength: normalizeBackgroundStrength(row.background_strength),
     goalTitle: str(row.goal_title),
     goalProgress: typeof row.goal_progress === "number" ? row.goal_progress : 0,
     joinedLabel: row.created_at ? joinedLabel(str(row.created_at)) : "",
@@ -341,6 +343,9 @@ export async function updateProfile(userId: string, patch: Partial<Profile>): Pr
   if (patch.themeMode !== undefined) dbPatch.theme_mode = patch.themeMode;
   if (patch.background !== undefined) dbPatch.background = patch.background;
   if (patch.backgroundUrl !== undefined) dbPatch.background_url = patch.backgroundUrl;
+  if (patch.backgroundStrength !== undefined) {
+    dbPatch.background_strength = normalizeBackgroundStrength(patch.backgroundStrength);
+  }
   if (patch.links !== undefined) dbPatch.links = normalizeProfileLinks(patch.links);
   const { error } = await client().from("profiles").update(dbPatch).eq("id", userId);
   if (error) throw new Error(error.message);
@@ -689,4 +694,127 @@ export async function toggleFollow(viewerId: string, username: string): Promise<
     .insert({ follower_id: viewerId, following_id: followingId });
   if (error) throw new Error(error.message);
   return true;
+}
+
+// ------------------------------------------------------------------ explore
+
+/** Strip characters that would change the meaning of a PostgREST or-filter. */
+function cleanQuery(raw: string): string {
+  return raw.replace(/[,()%*\\]/g, " ").trim().slice(0, 60);
+}
+
+/**
+ * The discover feed: public profiles and public proofs, and nothing else.
+ * Row Level Security already hides a private proof and a private section, so
+ * the filters here only narrow what the policies allow.
+ */
+export async function explore(
+  query: string,
+): Promise<{ people: PublicPerson[]; proofs: ExploreProof[] }> {
+  const db = client();
+  const q = cleanQuery(query);
+
+  let peopleQuery = db
+    .from("public_profiles")
+    .select("id,username,name,bio,location,avatar_url")
+    .order("username", { ascending: true })
+    .limit(60);
+  if (q) peopleQuery = peopleQuery.or(`name.ilike.%${q}%,username.ilike.%${q}%`);
+
+  let proofQuery = db
+    .from("proofs")
+    .select("id,owner_id,title,description,photo_url,photos,date,verification,visibility")
+    .eq("visibility", "public")
+    .order("date", { ascending: false })
+    .limit(48);
+  if (q) proofQuery = proofQuery.or(`title.ilike.%${q}%,description.ilike.%${q}%`);
+
+  const [peopleRes, proofRes] = await Promise.all([peopleQuery, proofQuery]);
+  if (peopleRes.error) throw new Error(peopleRes.error.message);
+  if (proofRes.error) throw new Error(proofRes.error.message);
+
+  const peopleRows = (peopleRes.data ?? []) as Row[];
+  const people: PublicPerson[] = peopleRows.map((row) => ({
+    id: str(row.id),
+    username: str(row.username),
+    name: str(row.name),
+    bio: str(row.bio),
+    location: str(row.location),
+    avatarUrl: (row.avatar_url as string | null) ?? null,
+    proofs: 0,
+    verified: 0,
+  }));
+
+  // Avatars live in the private bucket, so each one is signed for this view.
+  const asProfiles: Profile[] = people.map((person) => ({
+    id: person.id,
+    username: person.username,
+    name: person.name,
+    bio: person.bio,
+    location: person.location,
+    avatarUrl: person.avatarUrl,
+    bannerUrl: null,
+    theme: "warm",
+    themeMode: "light",
+    background: "paper",
+    backgroundUrl: null,
+    backgroundStrength: "balanced",
+    goalTitle: "",
+    goalProgress: 0,
+    joinedLabel: "",
+    links: [],
+  }));
+  await Promise.all(asProfiles.map((p) => attachProfileAssetUrls(p)));
+  people.forEach((person, i) => {
+    person.avatarUrl = asProfiles[i].avatarUrl;
+  });
+
+  const ids = people.map((p) => p.id);
+  if (ids.length > 0) {
+    const { data } = await db
+      .from("proofs")
+      .select("owner_id,verification")
+      .eq("visibility", "public")
+      .in("owner_id", ids)
+      .limit(1000);
+    const byId = new Map(people.map((p) => [p.id, p]));
+    for (const row of (data ?? []) as Row[]) {
+      const person = byId.get(str(row.owner_id));
+      if (!person) continue;
+      person.proofs += 1;
+      if (mapVerification(row.verification).status === "verified") person.verified += 1;
+    }
+  }
+
+  const proofRows = (proofRes.data ?? []) as Row[];
+  const mapped = proofRows.map((row) => mapProof(row));
+  await attachPhotoUrls(mapped);
+
+  const ownerIds = [...new Set(proofRows.map((row) => str(row.owner_id)).filter(Boolean))];
+  const owners = new Map<string, { name: string; username: string }>();
+  if (ownerIds.length > 0) {
+    const { data } = await db
+      .from("public_profiles")
+      .select("id,name,username")
+      .in("id", ownerIds);
+    for (const row of (data ?? []) as Row[]) {
+      owners.set(str(row.id), { name: str(row.name), username: str(row.username) });
+    }
+  }
+
+  const proofs: ExploreProof[] = mapped.map((proof, i) => {
+    const owner = owners.get(str(proofRows[i].owner_id));
+    return {
+      id: proof.id,
+      title: proof.title,
+      description: proof.description,
+      photoUrl: proof.photoUrl,
+      date: proof.date,
+      verified: proof.verification.status === "verified",
+      ownerName: owner?.name || "Someone",
+      ownerUsername: owner?.username || "",
+    };
+  });
+
+  return { people, proofs };
 }

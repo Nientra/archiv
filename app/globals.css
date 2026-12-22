@@ -92,9 +92,10 @@ body {
 /* ------------------------------------------------------------- structure */
 .shell {
   width: 100%;
-  max-width: 520px;
+  max-width: 560px;
   margin: 0 auto;
-  padding-bottom: 88px;
+  /* The raised add button in the tab bar needs room underneath. */
+  padding-bottom: 104px;
 }
 
 .card {
@@ -362,8 +363,8 @@ body {
   z-index: 30;
   display: flex;
   align-items: center;
-  justify-content: space-around;
-  padding: 9px 18px calc(10px + env(safe-area-inset-bottom));
+  justify-content: space-between;
+  padding: 8px 42px calc(10px + env(safe-area-inset-bottom));
   border-top: 1px solid rgba(240, 221, 196, 0.8);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(10px);
@@ -531,9 +532,18 @@ body {
 .bg-custom { background-size: cover; background-position: center; background-attachment: scroll; }
 .bg-custom::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  /* A light wash only — the photo must stay visible. It was 62% → 88%,
-     which buried the image under the page colour. */
-  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 34%, transparent) 0%, color-mix(in srgb, var(--bg) 55%, transparent) 100%);
+  /* A light wash only — the photo must stay visible. */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 24%, transparent) 0%, color-mix(in srgb, var(--bg) 42%, transparent) 100%);
+}
+/* How strongly the photo shows through. Bold is the clearest image. */
+.bg-custom[data-strength="faint"]::before {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 52%, transparent) 0%, color-mix(in srgb, var(--bg) 70%, transparent) 100%);
+}
+.bg-custom[data-strength="balanced"]::before {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 24%, transparent) 0%, color-mix(in srgb, var(--bg) 42%, transparent) 100%);
+}
+.bg-custom[data-strength="bold"]::before {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 8%, transparent) 0%, color-mix(in srgb, var(--bg) 22%, transparent) 100%);
 }
 
 /* ------------------------------------------- profile background (full page)
@@ -583,7 +593,9 @@ body {
 
 /* ---------------------------------------------------------------- desktop */
 @media (min-width: 900px) {
-  .shell { max-width: 1040px; }
+  /* The profile is a page, not a phone column: it uses the width it is given,
+     and the rows reflow into as many columns as fit. */
+  .shell { max-width: 100%; padding: 0 24px 40px; }
   .row {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
@@ -593,4 +605,174 @@ body {
   }
   .row > * { width: auto !important; max-width: 100%; }
   .tabbar { max-width: 1040px; }
+}
+
+
+/* ================================================================== v2 chrome */
+/* Top-bar avatar: the profile's front door now that it left the tab bar. */
+.topbar-avatar {
+  width: 31px; height: 31px; flex: 0 0 auto;
+  border-radius: 999px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line-2); background: var(--panel-2);
+  font-family: Georgia, "Times New Roman", serif; font-size: 12px; font-weight: 600; color: #6f4f3a;
+  text-decoration: none;
+}
+.topbar-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Bottom bar: Explore · raised add · Days */
+.tab-add {
+  display: flex; align-items: center; justify-content: center;
+  width: 56px; height: 56px; flex: 0 0 auto;
+  margin-top: -26px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f6a97a, #e07a3f 55%, var(--accent-deep));
+  color: #fffdf8;
+  border: 4px solid var(--bg);
+  box-shadow: 0 14px 26px -12px rgba(200, 110, 55, 0.9);
+  text-decoration: none;
+}
+.tab-add:active { transform: translateY(1px); }
+
+/* ================================================================ profile v2 */
+.banner-media {
+  position: relative;
+  height: 116px;
+  background:
+    radial-gradient(220px 110px at 18% 24%, rgba(246, 169, 122, 0.42), transparent 70%),
+    radial-gradient(260px 130px at 84% 10%, rgba(201, 162, 214, 0.34), transparent 70%),
+    linear-gradient(120deg, var(--peach), var(--panel-2));
+  border-bottom: 1px solid var(--line);
+}
+.banner-media img { display: block; }
+@media (min-width: 900px) {
+  .banner-media { height: 208px; }
+}
+.banner-cam {
+  position: absolute; right: 10px; top: 10px;
+  width: 30px; height: 30px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 253, 248, 0.9);
+  border: 1px solid var(--line-2);
+  color: var(--text-soft);
+  box-shadow: 0 6px 14px -8px rgba(80, 50, 25, 0.6);
+}
+.avatar-btn {
+  position: relative; display: inline-flex; padding: 0; border: 0; background: transparent; border-radius: 999px; cursor: pointer;
+}
+.avatar-cam {
+  position: absolute; right: -1px; bottom: -1px;
+  width: 22px; height: 22px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--panel); border: 1px solid var(--line-2); color: var(--muted);
+}
+.name-edit {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 999px; flex: 0 0 auto;
+  border: 1px solid var(--line); color: var(--muted-2);
+  background: color-mix(in srgb, var(--panel) 72%, transparent);
+}
+.head-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 28px; padding: 0 9px; border-radius: 999px;
+  border: 1px solid var(--line-2); color: var(--muted);
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+  font-size: 11px; font-weight: 600;
+}
+.head-add {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 999px;
+  border: 1px solid var(--line-2); color: var(--accent-deep);
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+}
+.head-add.on { background: var(--accent); border-color: var(--accent); color: #fffdf8; }
+.head-menu {
+  position: absolute; right: 0; top: 32px; z-index: 50;
+  display: flex; flex-direction: column; min-width: 132px; padding: 5px;
+  border-radius: 14px; border: 1px solid var(--line); background: var(--panel);
+  box-shadow: 0 16px 32px -18px rgba(80, 50, 25, 0.6);
+}
+.head-menu button {
+  text-align: left; padding: 7px 10px; border-radius: 9px;
+  font-size: 12.5px; font-weight: 600; color: var(--text);
+}
+.head-menu button:hover { background: var(--panel-2); }
+.head-link {
+  display: inline-flex; align-items: center; gap: 1px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px; color: var(--accent-deep); text-decoration: none; white-space: nowrap;
+}
+.profile-bio { max-width: 62ch; }
+
+/* Clear boundaries between the rows of the profile. */
+.profile-page section + section {
+  border-top: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  padding-top: 18px;
+}
+.profile-page section + section .row-head { margin-bottom: 10px; }
+
+/* Days strip */
+.day-strip {
+  display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.day-strip::-webkit-scrollbar { display: none; }
+.day-pill {
+  flex: 0 0 auto; width: 38px; height: 54px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border-radius: 12px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 86%, transparent);
+  color: var(--text);
+}
+.day-pill .dw { font-family: ui-monospace, monospace; font-size: 9px; color: var(--muted-2); }
+.day-pill .dn { font-size: 13px; font-weight: 700; }
+.day-pill .dot { width: 4px; height: 4px; border-radius: 999px; background: transparent; }
+.day-pill.has .dot { background: var(--sage); }
+.day-pill.on { border-color: var(--accent); background: color-mix(in srgb, var(--peach) 92%, transparent); }
+.day-proof {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 6px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 88%, transparent);
+  font-size: 12px; font-weight: 600; color: inherit; text-decoration: none;
+}
+
+/* Explore */
+.person-card {
+  display: flex; align-items: center; gap: 10px; width: 216px; padding: 10px;
+  border-radius: 16px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  text-decoration: none; color: inherit;
+}
+.person-face {
+  width: 42px; height: 42px; flex: 0 0 auto; border-radius: 999px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--panel-2); border: 1px solid var(--line-2);
+  font-family: Georgia, "Times New Roman", serif; font-weight: 600; color: #6f4f3a;
+}
+.person-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.discover-card {
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 16px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  box-shadow: var(--shadow-card); text-decoration: none; color: inherit;
+}
+.discover-media { position: relative; display: block; aspect-ratio: 4 / 5; background: linear-gradient(160deg, var(--peach), var(--panel-2)); }
+.discover-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.discover-empty {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-family: Georgia, "Times New Roman", serif; font-size: 34px; color: #c9a98c;
+}
+.discover-tick {
+  position: absolute; right: 6px; top: 6px; width: 22px; height: 22px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 253, 248, 0.92); color: #2f6fed;
+}
+.discover-body { display: block; padding: 8px 9px 10px; }
+.discover-title {
+  display: block; font-size: 12px; font-weight: 600; line-height: 1.3;
+  max-height: 2.6em; overflow: hidden;
+}
+.discover-meta {
+  display: block; margin-top: 3px; font-size: 9.5px; color: var(--muted-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }

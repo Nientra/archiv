@@ -42,7 +42,7 @@ drop view if exists public.public_profiles;
 create view public.public_profiles
 with (security_invoker = false) as
   select id, username, name, bio, location, links, avatar_url, banner_url, theme, theme_mode,
-         background, background_url, goal_title, goal_progress, created_at
+         background, background_url, background_strength, goal_title, goal_progress, created_at
   from public.profiles;
 
 grant select on public.public_profiles to anon, authenticated;
@@ -206,6 +206,10 @@ alter table public.folders
   add column if not exists parent_id uuid references public.folders (id) on delete cascade;
 create index if not exists folders_section_idx on public.folders (section_id);
 create index if not exists folders_parent_idx on public.folders (parent_id);
+
+-- How strongly a custom background photo shows through the page.
+alter table public.profiles
+  add column if not exists background_strength text not null default 'balanced';
 
 -- A proof can hang directly off a section, off a folder, or off neither.
 alter table public.proofs

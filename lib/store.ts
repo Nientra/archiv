@@ -6,10 +6,12 @@
 import * as demo from "./demo";
 import * as sb from "./supabase";
 import type {
+  ExploreProof,
   Folder,
   Profile,
   ProfileBundle,
   Proof,
+  PublicPerson,
   Section,
   SectionCard,
   Verification,
@@ -36,6 +38,12 @@ export async function loadBundle(
 
 export async function loadBundleByUser(userId: string): Promise<ProfileBundle | null> {
   return live() ? sb.loadBundleByUser(userId) : demo.loadBundleByUser(userId);
+}
+
+export async function explore(
+  query: string,
+): Promise<{ people: PublicPerson[]; proofs: ExploreProof[] }> {
+  return live() ? sb.explore(query) : demo.explore(query);
 }
 
 export async function loadProof(

@@ -10,10 +10,12 @@
 
 import { joinedLabel } from "./format";
 import type {
+  ExploreProof,
   Folder,
   Profile,
   ProfileBundle,
   Proof,
+  PublicPerson,
   Section,
   SectionCard,
   Verification,
@@ -54,6 +56,7 @@ function emptyState(): DemoState {
       themeMode: "light",
       background: "paper",
       backgroundUrl: null,
+      backgroundStrength: "balanced",
       goalTitle: "",
       goalProgress: 0,
       joinedLabel: joinedLabel(),
@@ -438,6 +441,46 @@ export async function setReaction(proofId: string, kind: "like" | "save", on: bo
   const rows = readReactions().filter((r) => !(r.proof_id === proofId && r.kind === kind));
   if (on) rows.push({ proof_id: proofId, kind });
   if (isBrowser()) window.localStorage.setItem(REACTIONS_KEY, JSON.stringify(rows));
+}
+
+// ------------------------------------------------------------------ explore
+
+export async function explore(
+  query: string,
+): Promise<{ people: PublicPerson[]; proofs: ExploreProof[] }> {
+  const state = load();
+  const q = query.trim().toLowerCase();
+  const matches = (text: string) => !q || text.toLowerCase().includes(q);
+  const profile = state.profile;
+
+  const visible = state.proofs.filter(
+    (p) => p.visibility === "public" && folderIsPublic(state, p.folderId),
+  );
+  const person: PublicPerson = {
+    id: profile.id,
+    username: profile.username,
+    name: profile.name,
+    bio: profile.bio,
+    location: profile.location,
+    avatarUrl: profile.avatarUrl,
+    proofs: visible.length,
+    verified: visible.filter((p) => p.verification.status === "verified").length,
+  };
+  const people = [profile.name, profile.username, profile.bio].some(matches) ? [person] : [];
+  const proofs: ExploreProof[] = visible
+    .filter((p) => matches(p.title) || matches(p.description))
+    .map((p) => ({
+      id: p.id,
+      title: p.title,
+      description: p.description,
+      photoUrl: p.photoUrl,
+      date: p.date,
+      verified: p.verification.status === "verified",
+      ownerName: profile.name,
+      ownerUsername: profile.username,
+    }));
+
+  return { people, proofs };
 }
 
 export { DEMO_USER_ID };
