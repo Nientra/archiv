@@ -7,9 +7,10 @@ import { ProfileView } from "@/components/ProfileView";
 import { backendName } from "@/lib/store";
 import { useBundle, useSession } from "@/lib/useArchiv";
 
-// The profile a logged-out visitor sees on the home page. Overridable in
-// Vercel: set NEXT_PUBLIC_OWNER_USERNAME to the owner's username.
-const OWNER_USERNAME = process.env.NEXT_PUBLIC_OWNER_USERNAME || "subashmk";
+// The profile a logged-out visitor sees on the home page. Fixed on purpose:
+// the Vercel env var was still pointing at a username that does not exist, so
+// the preview silently fell back to the sign-in card.
+const OWNER_USERNAME = "subashmk";
 
 export default function HomePage() {
   const session = useSession();
