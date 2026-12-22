@@ -344,9 +344,9 @@ export function ProfileView({
             className="mx-4 flex items-center justify-between gap-2 rounded-full border px-3.5 py-2"
             style={{
               borderColor: "var(--line)",
-              background: "color-mix(in srgb, var(--panel) 85%, transparent)",
-              backdropFilter: "blur(12px)",
-              WebkitBackdropFilter: "blur(12px)",
+              background: "transparent",
+              backdropFilter: "none",
+              WebkitBackdropFilter: "none",
             }}
           >
             <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] font-semibold">
@@ -599,9 +599,9 @@ export function ProfileView({
             className="mx-4 rounded-2xl border border-dashed p-4"
             style={{
               borderColor: "#dfc5a6",
-              background: "color-mix(in srgb, var(--panel) 85%, transparent)",
-              backdropFilter: "blur(12px)",
-              WebkitBackdropFilter: "blur(12px)",
+              background: "transparent",
+              backdropFilter: "none",
+              WebkitBackdropFilter: "none",
             }}
           >
             <p className="flex items-center gap-2 text-[13px] font-semibold">
@@ -900,9 +900,9 @@ export function EmptyProfile({ isOwner }: { isOwner: boolean }) {
       className="mx-4 mt-6 rounded-2xl border p-5 text-center"
       style={{
         borderColor: "var(--line)",
-        background: "color-mix(in srgb, var(--panel) 85%, transparent)",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
+        background: "transparent",
+        backdropFilter: "none",
+        WebkitBackdropFilter: "none",
       }}
     >
       <Sparkles size={20} style={{ color: "var(--accent)" }} className="mx-auto" />
