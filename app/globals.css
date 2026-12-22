@@ -1039,3 +1039,10 @@ html.dark .profile-page[data-has-bg="true"] .banner {
     rgba(0, 0, 0, 0.36) 100%
   );
 }
+
+/* Last nudge for the name block: the handle line was the tightest at 4.2:1 by
+   the conservative measure, so every line in the banner takes the ink colour
+   rather than the muted one. Weight and size still carry the hierarchy. */
+.profile-page[data-has-bg="true"] .banner p {
+  color: var(--text);
+}
