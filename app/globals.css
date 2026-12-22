@@ -878,7 +878,18 @@ body {
 
 /* The chrome follows the theme like everything else: the top bar and the
    bottom bar take their surface, border and text from the same tokens, so a
-   slate, moss or ink profile no longer wears a warm bar around it. */
+   slate, moss or ink profile no longer wears a warm bar around it. Pages that
+   carry no theme keep the old dark chrome when dark is switched on. */
+.dark:not([data-theme]) .topbar,
+.dark:not([data-theme]) .tabbar {
+  background: color-mix(in srgb, var(--chrome) 92%, transparent);
+  border-color: rgba(77, 56, 42, 0.9);
+  color: var(--chrome-text);
+}
+.dark:not([data-theme]) .brand .word { color: var(--chrome-text); }
+.dark:not([data-theme]) .tab { color: #bda48e; }
+.dark:not([data-theme]) .tab.on { color: #f0a06a; }
+.dark:not([data-theme]) .topbar-avatar { border-color: #5c4534; background: #33251a; color: var(--chrome-text); }
 
 /* Muted text must stay readable on a dark surface: the small meta lines on a
    proof card (handle · date) and every other muted label were too dim. */
