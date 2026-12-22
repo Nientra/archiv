@@ -35,12 +35,100 @@ export type ShareCardProps =
 const W = 1080;
 const H = 1350;
 const MARGIN = 84;
+const BAND_H = 240;
+const STRIP_H = 196;
 const CREAM = "#fdf6ec";
 const COCOA = "#2c1a12";
 const MUTED = "#8a6a52";
 const ACCENT = "#e07a3f";
 const SAGE_INK = "#3c6b34";
 const SAGE_BG = "#dcead2";
+
+
+export interface CardTheme {
+  accent: string;
+  accentDeep: string;
+  paper: string;
+  ink: string;
+  muted: string;
+  line: string;
+  onAccent: string;
+  dark: boolean;
+}
+
+const CARD_THEMES: Record<string, { light: CardTheme; dark: CardTheme }> = {
+  warm: {
+    light: { accent: "#e07a3f", accentDeep: "#d96f2a", paper: "#fdf6ec", ink: "#2c1a12", muted: "#8a6a52", line: "#f0ddc4", onAccent: "#fffdf8", dark: false },
+    dark: { accent: "#f0975c", accentDeep: "#f6ab77", paper: "#171310", ink: "#f6efe7", muted: "#bda895", line: "#33291f", onAccent: "#1a1108", dark: true },
+  },
+  slate: {
+    light: { accent: "#2f6fed", accentDeep: "#2258c4", paper: "#f5f8fd", ink: "#10192b", muted: "#5b6b85", line: "#dde5f3", onAccent: "#ffffff", dark: false },
+    dark: { accent: "#7aa7ff", accentDeep: "#9dbdff", paper: "#0f1420", ink: "#e8eefb", muted: "#9aabc7", line: "#232d40", onAccent: "#08101f", dark: true },
+  },
+  moss: {
+    light: { accent: "#4f7f2e", accentDeep: "#3d6622", paper: "#f8faf2", ink: "#1b2416", muted: "#5d6b4d", line: "#e2ead4", onAccent: "#fdfef8", dark: false },
+    dark: { accent: "#9ccb6a", accentDeep: "#b6dc8c", paper: "#12160f", ink: "#eaf2e0", muted: "#a6b894", line: "#28301f", onAccent: "#0d1208", dark: true },
+  },
+  ink: {
+    light: { accent: "#1f1f1f", accentDeep: "#000000", paper: "#faf9f6", ink: "#14130f", muted: "#6a665c", line: "#e4e1d8", onAccent: "#fffdf8", dark: false },
+    dark: { accent: "#f0f0f0", accentDeep: "#ffffff", paper: "#141414", ink: "#f5f5f5", muted: "#b0b0b0", line: "#2a2a2a", onAccent: "#131313", dark: true },
+  },
+};
+
+const DEFAULT_THEME = CARD_THEMES.warm.light;
+
+/** The card wears the profile's own theme, so a shared image looks like the page it came from. */
+export function cardTheme(profile?: Pick<Profile, "theme" | "themeMode"> | null): CardTheme {
+  if (!profile) return DEFAULT_THEME;
+  const pair = CARD_THEMES[profile.theme] ?? CARD_THEMES.warm;
+  return profile.themeMode === "dark" ? pair.dark : pair.light;
+}
+
+/** How much of a background photo survives the paper wash. */
+const STRENGTH_ALPHA: Record<string, number> = { faint: 0.86, balanced: 0.7, bold: 0.48 };
+
+/** First line of card copy, below the band and the banner strip. */
+const CONTENT_TOP = 508;
+
+/** The profile's banner and background photos, loaded once per card. */
+async function cardArt(profile: Profile) {
+  const [banner, background] = await Promise.all([
+    loadImage(profile.bannerUrl),
+    loadImage(profile.backgroundUrl),
+  ]);
+  return { banner, background, strength: profile.backgroundStrength };
+}
+
+async function loadImage(url?: string | null): Promise<HTMLImageElement | null> {
+  if (!url) return null;
+  try {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error("image load failed"));
+      img.src = url;
+    });
+    return img;
+  } catch {
+    return null;
+  }
+}
+
+/** Draw an image covering a box, cropping the overflow (object-fit: cover). */
+function drawCover(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  const scale = Math.max(w / img.width, h / img.height);
+  const dw = img.width * scale;
+  const dh = img.height * scale;
+  ctx.drawImage(img, x - (dw - w) / 2, y - (dh - h) / 2, dw, dh);
+}
 
 const SANS = `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
 const SERIF = `Georgia, "Times New Roman", serif`;
@@ -124,66 +212,88 @@ async function qrImage(url: string): Promise<HTMLImageElement | null> {
   }
 }
 
-function drawBase(ctx: CanvasRenderingContext2D) {
-  // Cream background
-  ctx.fillStyle = CREAM;
+function drawBase(
+  ctx: CanvasRenderingContext2D,
+  t: CardTheme,
+  art: { banner?: HTMLImageElement | null; background?: HTMLImageElement | null; strength?: string } = {},
+) {
+  // Paper first, so a background photo never fights the type.
+  ctx.fillStyle = t.paper;
   ctx.fillRect(0, 0, W, H);
 
-  // Soft watercolour blobs
-  const blobs: [string, number, number, number][] = [
-    ["rgba(249, 196, 158, 0.55)", 900, 560, 260],
-    ["rgba(232, 167, 184, 0.40)", 130, 700, 210],
-    ["rgba(169, 199, 155, 0.45)", 950, 1020, 230],
-    ["rgba(196, 164, 214, 0.35)", 120, 1120, 180],
-  ];
-  for (const [color, x, y, r] of blobs) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
+  // The profile's background photo sits behind everything, washed by the
+  // strength the owner picked.
+  if (art.background) {
+    ctx.save();
+    ctx.globalAlpha = 1;
+    drawCover(ctx, art.background, 0, 0, W, H);
+    ctx.fillStyle = t.paper;
+    ctx.globalAlpha = STRENGTH_ALPHA[art.strength ?? "balanced"] ?? 0.7;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  } else {
+    // No photo: a couple of soft theme-tinted washes keep the paper alive.
+    const blobs: [number, number, number][] = [
+      [900, 620, 260],
+      [130, 760, 210],
+      [950, 1040, 230],
+    ];
+    for (const [x, y, r] of blobs) {
+      ctx.fillStyle = t.accent;
+      ctx.globalAlpha = t.dark ? 0.1 : 0.12;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
 
-  // Sunset band across the top
+  // Header band in the profile's accent.
   const band = ctx.createLinearGradient(0, 0, W, 0);
-  band.addColorStop(0, "#f6a97a");
-  band.addColorStop(0.45, "#ef8f57");
-  band.addColorStop(1, "#e07a3f");
+  band.addColorStop(0, t.accent);
+  band.addColorStop(1, t.accentDeep);
   ctx.fillStyle = band;
-  ctx.fillRect(0, 0, W, 296);
+  ctx.fillRect(0, 0, W, BAND_H);
 
-  // Soft sun in the band
-  ctx.fillStyle = "rgba(255, 253, 248, 0.35)";
-  ctx.beginPath();
-  ctx.arc(896, 118, 74, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "rgba(255, 253, 248, 0.55)";
-  ctx.beginPath();
-  ctx.arc(896, 118, 46, 0, Math.PI * 2);
-  ctx.fill();
-
-  // App name on the band
-  ctx.fillStyle = "#fffdf8";
+  ctx.fillStyle = t.onAccent;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `700 46px ${SANS}`;
+  ctx.font = `700 44px ${SANS}`;
   try {
     (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "7px";
   } catch {
     // letterSpacing unsupported — plain text still renders fine
   }
-  ctx.fillText("ARCHIV", W / 2, 132);
+  ctx.fillText("ARCHIV", W / 2, BAND_H / 2 - 14);
   try {
     (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "0px";
   } catch {
     // ignore
   }
-  ctx.font = `italic 400 31px ${SERIF}`;
-  ctx.fillStyle = "rgba(255, 253, 248, 0.92)";
-  ctx.fillText("your learning, archived", W / 2, 200);
+  ctx.font = `italic 400 29px ${SERIF}`;
+  ctx.globalAlpha = 0.9;
+  ctx.fillText("your learning, archived", W / 2, BAND_H / 2 + 32);
+  ctx.globalAlpha = 1;
+
+  // The banner photo runs edge to edge as a strip under the band.
+  if (art.banner) {
+    ctx.save();
+    roundRect(ctx, 0, BAND_H, W, STRIP_H, 0);
+    ctx.clip();
+    drawCover(ctx, art.banner, 0, BAND_H, W, STRIP_H);
+    // A hairline of paper under the strip keeps it from melting into the type.
+    ctx.restore();
+    ctx.strokeStyle = t.line;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, BAND_H + STRIP_H);
+    ctx.lineTo(W, BAND_H + STRIP_H);
+    ctx.stroke();
+  }
 }
 
-function drawEyebrow(ctx: CanvasRenderingContext2D, text: string, y: number) {
-  ctx.fillStyle = ACCENT;
+function drawEyebrow(ctx: CanvasRenderingContext2D, t: CardTheme, text: string, y: number) {
+  ctx.fillStyle = t.accent;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   ctx.font = `700 30px ${SANS}`;
@@ -200,8 +310,8 @@ function drawEyebrow(ctx: CanvasRenderingContext2D, text: string, y: number) {
   }
 }
 
-function drawTitle(ctx: CanvasRenderingContext2D, title: string, y: number): number {
-  ctx.fillStyle = COCOA;
+function drawTitle(ctx: CanvasRenderingContext2D, t: CardTheme, title: string, y: number): number {
+  ctx.fillStyle = t.ink;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   ctx.font = `700 74px ${SERIF}`;
@@ -214,8 +324,8 @@ function drawTitle(ctx: CanvasRenderingContext2D, title: string, y: number): num
   return y + (lines.length - 1) * lineHeight;
 }
 
-function drawDetail(ctx: CanvasRenderingContext2D, text: string, y: number): number {
-  ctx.fillStyle = MUTED;
+function drawDetail(ctx: CanvasRenderingContext2D, t: CardTheme, text: string, y: number): number {
+  ctx.fillStyle = t.muted;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   ctx.font = `400 33px ${SANS}`;
@@ -230,6 +340,7 @@ function drawDetail(ctx: CanvasRenderingContext2D, text: string, y: number): num
 /** Green "✓ Verified" pill + source line, or a plain "Self-attested" pill. */
 function drawVerification(
   ctx: CanvasRenderingContext2D,
+  t: CardTheme,
   verification: { status: string; sourceUrl?: string },
   y: number,
 ): number {
@@ -246,26 +357,26 @@ function drawVerification(
     ctx.fillText(label, MARGIN + 28, y + 35);
     let next = y + 52 + 42;
     if (verification.sourceUrl) {
-      ctx.fillStyle = MUTED;
+      ctx.fillStyle = t.muted;
       ctx.font = `400 28px ${SANS}`;
-      next = drawDetail(ctx, `Checked against ${truncate(verification.sourceUrl, 46)}`, next) + 10;
+      next = drawDetail(ctx, t, `Checked against ${truncate(verification.sourceUrl, 46)}`, next) + 10;
     }
     return next;
   }
   ctx.font = `700 30px ${SANS}`;
   const label = "Self-attested";
   const pillW = ctx.measureText(label).width + 56;
-  ctx.fillStyle = "#f3e7d3";
+  ctx.fillStyle = t.dark ? "rgba(255,255,255,0.12)" : "#f3e7d3";
   roundRect(ctx, MARGIN, y, pillW, 52, 26);
   ctx.fill();
-  ctx.fillStyle = MUTED;
+  ctx.fillStyle = t.muted;
   ctx.fillText(label, MARGIN + 28, y + 35);
   return y + 52 + 10;
 }
 
-function drawFooter(ctx: CanvasRenderingContext2D, username: string, qr: HTMLImageElement | null) {
+function drawFooter(ctx: CanvasRenderingContext2D, t: CardTheme, username: string, qr: HTMLImageElement | null) {
   const dividerY = H - 215;
-  ctx.strokeStyle = "#f0ddc4";
+  ctx.strokeStyle = t.line;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(MARGIN, dividerY);
@@ -275,7 +386,7 @@ function drawFooter(ctx: CanvasRenderingContext2D, username: string, qr: HTMLIma
   // QR code, bottom right — a real code to the public profile.
   if (qr) {
     ctx.drawImage(qr, W - MARGIN - 150, H - 195, 150, 150);
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = t.muted;
     ctx.font = `400 21px ${SANS}`;
     ctx.textAlign = "right";
     ctx.textBaseline = "alphabetic";
@@ -284,10 +395,10 @@ function drawFooter(ctx: CanvasRenderingContext2D, username: string, qr: HTMLIma
 
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = COCOA;
+  ctx.fillStyle = t.ink;
   ctx.font = `700 42px ${SANS}`;
   ctx.fillText(`@${username}`, MARGIN, H - 125);
-  ctx.fillStyle = MUTED;
+  ctx.fillStyle = t.muted;
   ctx.font = `400 30px ${SANS}`;
   ctx.fillText(profileLink(username), MARGIN, H - 72);
 }
@@ -299,23 +410,24 @@ async function renderProofCard(props: Extract<ShareCardProps, { kind: "proof" }>
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
 
-  drawBase(ctx);
-  drawEyebrow(ctx, "Daily proof", 392);
-  const titleBottom = drawTitle(ctx, props.proof.title, 500);
+  const t = cardTheme("profile" in props ? props.profile : null);
+  drawBase(ctx, t);
+  drawEyebrow(ctx, t, "Daily proof", CONTENT_TOP);
+  const titleBottom = drawTitle(ctx, t, props.proof.title, CONTENT_TOP + 108);
 
   let y = titleBottom + 56;
   const meta = [props.folderName, formatDateLabel(props.proof.date)].filter(Boolean).join("  ·  ");
-  if (meta) y = drawDetail(ctx, meta, y) + 56;
+  if (meta) y = drawDetail(ctx, t, meta, y) + 56;
   const firstLink = props.proof.links[0];
   if (firstLink) {
-    y = drawDetail(ctx, `${firstLink.label || "Proof link"} — ${truncate(firstLink.url, 52)}`, y) + 40;
+    y = drawDetail(ctx, t, `${firstLink.label || "Proof link"} — ${truncate(firstLink.url, 52)}`, y) + 40;
   } else if (props.proof.description) {
-    y = drawDetail(ctx, truncate(props.proof.description, 140), y) + 40;
+    y = drawDetail(ctx, t, truncate(props.proof.description, 140), y) + 40;
   }
-  y = drawVerification(ctx, props.proof.verification, y);
+  y = drawVerification(ctx, t, props.proof.verification, y);
 
   const qr = await qrImage(profileUrl(props.username ?? "subash"));
-  drawFooter(ctx, props.username ?? "subash", qr);
+  drawFooter(ctx, t, props.username ?? "subash", qr);
   return canvas;
 }
 
@@ -326,44 +438,45 @@ async function renderSkillCard(props: Extract<ShareCardProps, { kind: "skill" }>
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
 
-  drawBase(ctx);
-  drawEyebrow(ctx, "Skill", 392);
-  const titleBottom = drawTitle(ctx, props.card.title, 500);
+  const t = cardTheme("profile" in props ? props.profile : null);
+  drawBase(ctx, t);
+  drawEyebrow(ctx, t, "Skill", CONTENT_TOP);
+  const titleBottom = drawTitle(ctx, t, props.card.title, CONTENT_TOP + 108);
 
   let y = titleBottom + 56;
-  if (props.card.description) y = drawDetail(ctx, props.card.description, y) + 56;
+  if (props.card.description) y = drawDetail(ctx, t, props.card.description, y) + 56;
   const meta = [props.card.dateLabel, props.card.linkLabel].filter(Boolean).join("  ·  ");
-  if (meta) y = drawDetail(ctx, meta, y) + 40;
-  y = drawVerification(ctx, props.card.verification, y);
+  if (meta) y = drawDetail(ctx, t, meta, y) + 40;
+  y = drawVerification(ctx, t, props.card.verification, y);
 
   const qr = await qrImage(profileUrl(props.username ?? "subash"));
-  drawFooter(ctx, props.username ?? "subash", qr);
+  drawFooter(ctx, t, props.username ?? "subash", qr);
   return canvas;
 }
 
-function drawGoalBar(ctx: CanvasRenderingContext2D, progress: number, y: number): number {
+function drawGoalBar(ctx: CanvasRenderingContext2D, t: CardTheme, progress: number, y: number): number {
   const barY = y + 40;
   const barW = W - MARGIN * 2;
   const barH = 36;
 
-  ctx.fillStyle = "#faecd7";
+  ctx.fillStyle = t.dark ? "rgba(255,255,255,0.14)" : "#faecd7";
   roundRect(ctx, MARGIN, barY, barW, barH, barH / 2);
   ctx.fill();
   if (progress > 0) {
     const grad = ctx.createLinearGradient(MARGIN, 0, MARGIN + barW, 0);
-    grad.addColorStop(0, "#f6a97a");
-    grad.addColorStop(1, "#e07a3f");
+    grad.addColorStop(0, t.accent);
+    grad.addColorStop(1, t.accentDeep);
     ctx.fillStyle = grad;
     roundRect(ctx, MARGIN, barY, Math.max(barH, (barW * progress) / 100), barH, barH / 2);
     ctx.fill();
   }
 
-  ctx.fillStyle = COCOA;
+  ctx.fillStyle = t.ink;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   ctx.font = `700 40px ${SANS}`;
   ctx.fillText(`${progress}% there`, MARGIN, barY + barH + 62);
-  ctx.fillStyle = MUTED;
+  ctx.fillStyle = t.muted;
   ctx.font = `400 33px ${SANS}`;
   ctx.fillText("One small proof at a time.", MARGIN, barY + barH + 116);
   return barY + barH + 116;
@@ -376,14 +489,16 @@ async function renderGoalCard(props: Extract<ShareCardProps, { kind: "goal" }>):
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
 
-  drawBase(ctx);
-  drawEyebrow(ctx, "Current goal", 392);
-  const titleBottom = drawTitle(ctx, props.profile.goalTitle, 500);
+  const t = cardTheme(props.profile);
+  const art = await cardArt(props.profile);
+  drawBase(ctx, t, art);
+  drawEyebrow(ctx, t, "Current goal", CONTENT_TOP);
+  const titleBottom = drawTitle(ctx, t, props.profile.goalTitle, CONTENT_TOP + 108);
   const progress = Math.max(0, Math.min(100, props.profile.goalProgress));
-  drawGoalBar(ctx, progress, titleBottom + 44);
+  drawGoalBar(ctx, t, progress, titleBottom + 44);
 
   const qr = await qrImage(profileUrl(props.username ?? "subash"));
-  drawFooter(ctx, props.username ?? "subash", qr);
+  drawFooter(ctx, t, props.username ?? "subash", qr);
   return canvas;
 }
 
@@ -394,26 +509,28 @@ async function renderProfileCard(props: Extract<ShareCardProps, { kind: "profile
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
 
-  drawBase(ctx);
-  drawEyebrow(ctx, "Proof profile", 392);
-  const titleBottom = drawTitle(ctx, props.profile.name || "Subash", 500);
+  const t = cardTheme(props.profile);
+  const art = await cardArt(props.profile);
+  drawBase(ctx, t, art);
+  drawEyebrow(ctx, t, "Proof profile", CONTENT_TOP);
+  const titleBottom = drawTitle(ctx, t, props.profile.name || "Subash", CONTENT_TOP + 108);
 
   let y = titleBottom + 56;
   const { folders, proofs, verified } = props.stats;
-  y = drawDetail(ctx, `${folders} skills · ${proofs} proofs · ${verified} verified`, y) + 56;
-  if (props.profile.bio) y = drawDetail(ctx, truncate(props.profile.bio, 160), y) + 56;
+  y = drawDetail(ctx, t, `${folders} skills · ${proofs} proofs · ${verified} verified`, y) + 56;
+  if (props.profile.bio) y = drawDetail(ctx, t, truncate(props.profile.bio, 160), y) + 56;
   if (props.profile.goalTitle) {
     const progress = Math.max(0, Math.min(100, props.profile.goalProgress));
-    ctx.fillStyle = COCOA;
+    ctx.fillStyle = t.ink;
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
     ctx.font = `700 40px ${SANS}`;
     ctx.fillText(`${props.profile.goalTitle} — ${progress}% there`, MARGIN, y);
-    y = drawGoalBar(ctx, progress, y + 8);
+    y = drawGoalBar(ctx, t, progress, y + 8);
   }
 
   const qr = await qrImage(profileUrl(props.username ?? "subash"));
-  drawFooter(ctx, props.username ?? "subash", qr);
+  drawFooter(ctx, t, props.username ?? "subash", qr);
   return canvas;
 }
 
