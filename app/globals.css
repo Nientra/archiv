@@ -1015,31 +1015,6 @@ html.dark .profile-page[data-has-bg="true"] .banner p {
     0 0 26px rgba(0, 0, 0, 0.72);
 }
 
-/* Step two for the name block: a soft wash confined to the lower edge of the
-   banner, transparent at the top, about a third at the bottom. No box, no blur,
-   no panel, and the photo stays fully visible. It follows the ink: paper under
-   dark type in light mode, black under light type in dark mode, because a dark
-   band under dark ink would have made it worse. */
-.profile-page[data-has-bg="true"] .banner {
-  background-image: linear-gradient(
-    180deg,
-    transparent 52%,
-    color-mix(in srgb, var(--bg) 18%, transparent) 74%,
-    color-mix(in srgb, var(--bg) 34%, transparent) 100%
-  );
-  background-color: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-html.dark .profile-page[data-has-bg="true"] .banner {
-  background-image: linear-gradient(
-    180deg,
-    transparent 52%,
-    rgba(0, 0, 0, 0.22) 74%,
-    rgba(0, 0, 0, 0.36) 100%
-  );
-}
-
 /* Last nudge for the name block: the handle line was the tightest at 4.2:1 by
    the conservative measure, so every line in the banner takes the ink colour
    rather than the muted one. Weight and size still carry the hierarchy. */
