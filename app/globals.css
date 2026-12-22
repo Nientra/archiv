@@ -1096,3 +1096,27 @@ html.dark .profile-page[data-has-bg="true"] .name-block {
   background: color-mix(in srgb, var(--panel) 82%, transparent);
   border-color: color-mix(in srgb, var(--panel) 60%, transparent);
 }
+
+/* ------------------------------------------------- the photo, in true colour
+   The background wash was still sitting over his photo as a light gradient, so
+   the image read dull and washed out. Nothing tints it now: edge to edge, the
+   photo is the colours it was saved as. */
+.profile-page[data-has-bg="true"] .profile-bg-layer::before {
+  display: none;
+}
+
+/* The name block is one line, and the panel is exactly its width. The name had
+   wrapped onto two lines on a 390px phone because it was allowed to break; it
+   no longer is, and the panel sizes itself to the text. */
+.profile-page[data-has-bg="true"] .name-block h1,
+.profile-page[data-has-bg="true"] .name-block h1 > span {
+  white-space: nowrap;
+}
+.profile-page[data-has-bg="true"] .name-block {
+  text-shadow: none;
+}
+@media (max-width: 430px) {
+  .profile-page[data-has-bg="true"] .name-block h1 {
+    font-size: 20px;
+  }
+}
