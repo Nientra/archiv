@@ -37,9 +37,11 @@ create table if not exists public.profiles (
 
 -- Public view: exactly the columns a portfolio shows. No email, no auth data,
 -- and future private columns on profiles are not exposed by default.
-create or replace view public.public_profiles
+drop view if exists public.public_profiles;
+create view public.public_profiles
 with (security_invoker = false) as
-  select id, username, name, bio, location, avatar_url, goal_title, goal_progress, created_at
+  select id, username, name, bio, location, avatar_url, banner_url, theme, theme_mode,
+         background, background_url, goal_title, goal_progress, created_at
   from public.profiles;
 
 grant select on public.public_profiles to anon, authenticated;
