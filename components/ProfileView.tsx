@@ -629,15 +629,18 @@ export function ProfileView({
               <button type="button" className="btn flex-1" onClick={share}>
                 <Share2 size={14} /> Share profile
               </button>
-              <span className="flex flex-1">
-                <ShareCardButton
-                  kind="profile"
-                  profile={profile}
-                  stats={{ folders: folders.length, proofs: proofs.length, verified: verifiedCount }}
-                  username={profile.username}
-                  wide
-                />
-              </span>
+              {/* The card is the owner's: a visitor gets Follow and the profile link. */}
+              {isOwner && (
+                <span className="flex flex-1">
+                  <ShareCardButton
+                    kind="profile"
+                    profile={profile}
+                    stats={{ folders: folders.length, proofs: proofs.length, verified: verifiedCount }}
+                    username={profile.username}
+                    wide
+                  />
+                </span>
+              )}
             </div>
             {note && (
               <p className="mono mt-2 truncate text-[10px]" style={{ color: "var(--muted-2)" }}>
