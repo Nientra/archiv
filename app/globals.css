@@ -830,3 +830,23 @@ body {
 }
 .profile-page[data-has-bg="true"] .row-head h2 { color: var(--text); }
 .profile-page[data-has-bg="true"] .row-head .count { color: var(--muted); }
+
+/* ------------------------------------------------- theme ink, resolved inside
+   body and .paper set a computed colour, so a themed subtree inherited the
+   light one and dark mode ended up with dark text on a dark surface. Resolve
+   the colour again inside the profile. */
+.profile-page { color: var(--text); }
+.profile-page .banner { color: var(--text); }
+.profile-page .row-head h2 { color: var(--text); }
+
+/* The chrome follows the app's dark mode instead of staying cream. */
+.dark .topbar,
+.dark .tabbar {
+  background: color-mix(in srgb, #241a13 92%, transparent);
+  border-color: rgba(77, 56, 42, 0.9);
+  color: #f7ead9;
+}
+.dark .brand .word { color: #f7ead9; }
+.dark .tab { color: #bda48e; }
+.dark .tab.on { color: #f0a06a; }
+.dark .topbar-avatar { border-color: #5c4534; background: #33251a; color: #f7ead9; }
