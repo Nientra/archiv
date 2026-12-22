@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Loader2, X } from "lucide-react";
 import { safeUsername } from "@/lib/format";
 import { compressPhoto } from "@/lib/image";
@@ -8,6 +9,7 @@ import * as store from "@/lib/store";
 import type { Folder, Profile, ProfileLink, Section, Verification, Visibility } from "@/lib/types";
 import { ACCENTS, PROFILE_LINK_KINDS, PROFILE_LINK_KIND_LABELS, normalizeLinkUrl } from "@/lib/types";
 import { verifyGithub } from "@/lib/verify";
+import { ImageCropper, type CropKind } from "./ImageCropper";
 
 export function Sheet({
   title,
@@ -356,6 +358,20 @@ export function EditProfileSheet({
   const [error, setError] = useState("");
   const [look, setLook] = useState<"theme" | "background" | "images">("theme");
   const [uploading, setUploading] = useState("");
+  // Crop step: picking a photo opens the cropper first — nothing is uploaded
+  // until the user confirms the crop. Cancelling changes nothing.
+  const [cropRequest, setCropRequest] = useState<{ kind: CropKind; src: string } | null>(null);
+
+  function pickForCrop(kind: CropKind, file: File) {
+    setCropRequest({ kind, src: URL.createObjectURL(file) });
+  }
+
+  function closeCrop() {
+    setCropRequest((prev) => {
+      if (prev) URL.revokeObjectURL(prev.src);
+      return null;
+    });
+  }
 
   async function apply(patch: Partial<Profile>) {
     setError("");
@@ -655,7 +671,7 @@ export function EditProfileSheet({
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       e.target.value = "";
-                      if (file) void uploadImage("background", file);
+                      if (file) pickForCrop("background", file);
                     }}
                   />
                 </label>
@@ -680,7 +696,7 @@ export function EditProfileSheet({
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = "";
-                    if (file) void uploadImage("avatar", file);
+                    if (file) pickForCrop("avatar", file);
                   }}
                 />
               </label>
@@ -699,7 +715,7 @@ export function EditProfileSheet({
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = "";
-                    if (file) void uploadImage("banner", file);
+                    if (file) pickForCrop("banner", file);
                   }}
                 />
               </label>
@@ -709,7 +725,8 @@ export function EditProfileSheet({
                 </button>
               )}
               <p className="text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
-                Photos are cropped to the frame, resized before upload, and kept private — only people who can see your
+                Pick a photo and crop it first — drag to frame it, zoom in, then save. The cropped
+                photo is resized before upload and kept private — only people who can see your
                 profile get a signed link.
               </p>
             </div>
@@ -722,6 +739,21 @@ export function EditProfileSheet({
           Save profile
         </button>
       </form>
+
+      {cropRequest &&
+        createPortal(
+          <ImageCropper
+            src={cropRequest.src}
+            kind={cropRequest.kind}
+            onCancel={closeCrop}
+            onConfirm={(cropped) => {
+              const kind = cropRequest.kind;
+              closeCrop();
+              void uploadImage(kind, cropped);
+            }}
+          />,
+          document.body,
+        )}
     </Sheet>
   );
 }

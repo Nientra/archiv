@@ -531,7 +531,54 @@ body {
 .bg-custom { background-size: cover; background-position: center; background-attachment: scroll; }
 .bg-custom::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 62%, transparent) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 100%);
+  /* A light wash only — the photo must stay visible. It was 62% → 88%,
+     which buried the image under the page colour. */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 34%, transparent) 0%, color-mix(in srgb, var(--bg) 55%, transparent) 100%);
+}
+
+/* ------------------------------------------- profile background (full page)
+   The background lives on a fixed layer behind the whole profile, so it
+   covers the full viewport — including while scrolling — instead of sitting
+   only on the profile's own box. The content sits above it (z-10) and the
+   panels are translucent with a blur, so the background visibly tints the
+   whole page while the text stays on a readable surface. */
+.profile-bg-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.profile-page .banner {
+  background:
+    radial-gradient(300px 130px at 12% 18%, color-mix(in srgb, var(--panel) 70%, transparent), transparent 70%),
+    radial-gradient(340px 160px at 86% 12%, color-mix(in srgb, var(--peach) 70%, transparent), transparent 66%),
+    radial-gradient(420px 200px at 62% 112%, color-mix(in srgb, var(--panel-2) 80%, transparent), transparent 70%),
+    color-mix(in srgb, var(--panel) 82%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.profile-page .card {
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* ------------------------------------------------------------------ cropper
+   Full-screen crop step (react-easy-crop). Sits above the Edit Profile
+   sheet (z-60) and the top bar / tab bar (z-30). */
+.cropper-backdrop {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(24, 14, 9, 0.78);
+  display: flex; flex-direction: column;
+}
+.cropper-panel {
+  display: flex; flex-direction: column;
+  width: 100%; height: 100%; max-height: 100dvh;
+  background: var(--panel);
+}
+.cropper-area { position: relative; flex: 1 1 auto; min-height: 0; background: #17100b; }
+@media (min-width: 640px) {
+  .cropper-backdrop { align-items: center; justify-content: center; padding: 24px; }
+  .cropper-panel {
+    width: 560px; height: min(86vh, 680px); max-height: none;
+    border-radius: 22px; overflow: hidden;
+    border: 1px solid var(--line);
+  }
 }
 
 /* ---------------------------------------------------------------- desktop */

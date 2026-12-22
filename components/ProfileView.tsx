@@ -222,15 +222,20 @@ export function ProfileView({
               : "bg-paper";
 
   return (
-    <div
-      data-theme={profile.theme}
-      className={`relative -mx-4 space-y-5 px-4 pt-3 pb-4 ${bgClass}`}
-      style={
-        profile.background === "custom" && profile.backgroundUrl
-          ? { backgroundImage: `url(${profile.backgroundUrl})` }
-          : undefined
-      }
-    >
+    <div data-theme={profile.theme} className="profile-page relative -mx-4 px-4 pt-3 pb-4">
+      {/* Full-page background: a fixed layer behind the whole profile, so the
+          background covers the viewport — including while scrolling — instead
+          of sitting only on this box. The content below sits above it. */}
+      <div
+        className={`profile-bg-layer ${bgClass}`}
+        style={
+          profile.background === "custom" && profile.backgroundUrl
+            ? { backgroundImage: `url(${profile.backgroundUrl})` }
+            : undefined
+        }
+        aria-hidden="true"
+      />
+      <div className="relative z-10 space-y-5">
       {error && (
         <div className="px-4">
           <ErrorLine message={error} />
@@ -240,7 +245,12 @@ export function ProfileView({
       {publicPreview && (
         <div
           className="mx-4 flex items-center justify-between gap-2 rounded-full border px-3.5 py-2"
-          style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+          style={{
+            borderColor: "var(--line)",
+            background: "color-mix(in srgb, var(--panel) 85%, transparent)",
+            backdropFilter: "blur(12px)",
+            WebkitBackdropFilter: "blur(12px)",
+          }}
         >
           <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] font-semibold">
             <Eye size={13} style={{ color: "var(--accent)" }} />
@@ -449,7 +459,15 @@ export function ProfileView({
 
       {/* ------------------------------------------- starter content (owner, empty profile only) */}
       {isOwner && !starterDone && folders.length === 0 && proofs.length === 0 && (
-        <section className="mx-4 rounded-2xl border border-dashed p-4" style={{ borderColor: "#dfc5a6", background: "var(--panel)" }}>
+        <section
+          className="mx-4 rounded-2xl border border-dashed p-4"
+          style={{
+            borderColor: "#dfc5a6",
+            background: "color-mix(in srgb, var(--panel) 85%, transparent)",
+            backdropFilter: "blur(12px)",
+            WebkitBackdropFilter: "blur(12px)",
+          }}
+        >
           <p className="flex items-center gap-2 text-[13px] font-semibold">
             <Sparkles size={15} style={{ color: "var(--accent)" }} />
             Start with your real work
@@ -664,6 +682,7 @@ export function ProfileView({
           onDelete={() => run("delete", () => store.deleteSection(sheet.section.id))}
         />
       )}
+      </div>
     </div>
   );
 
@@ -671,7 +690,15 @@ export function ProfileView({
 
 export function EmptyProfile({ isOwner }: { isOwner: boolean }) {
   return (
-    <div className="mx-4 mt-6 rounded-2xl border p-5 text-center" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
+    <div
+      className="mx-4 mt-6 rounded-2xl border p-5 text-center"
+      style={{
+        borderColor: "var(--line)",
+        background: "color-mix(in srgb, var(--panel) 85%, transparent)",
+        backdropFilter: "blur(12px)",
+        WebkitBackdropFilter: "blur(12px)",
+      }}
+    >
       <Sparkles size={20} style={{ color: "var(--accent)" }} className="mx-auto" />
       <p className="serif mt-2 text-lg font-semibold">{isOwner ? "Start with one folder" : "Nothing here yet"}</p>
       <p className="mt-1 text-[12px] leading-relaxed" style={{ color: "var(--muted)" }}>
