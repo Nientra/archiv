@@ -2,18 +2,30 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Eye, Globe, Loader2, Lock, LogOut, MapPin, Pencil, Plus, Share2, Sparkles, UserPlus } from "lucide-react";
+import { Check, Eye, FileText, Github, Globe, Instagram, Link as LinkIcon, Linkedin, Loader2, Lock, LogOut, MapPin, Pencil, Plus, Share2, Sparkles, Twitter, UserPlus, Youtube } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { initials, plural, todayIso } from "@/lib/format";
 import { compressPhoto } from "@/lib/image";
 import * as store from "@/lib/store";
 import { loadStarterContent } from "@/lib/starter";
 import { signOut } from "@/lib/supabase";
-import type { Folder, ProfileBundle, Proof, Section } from "@/lib/types";
+import type { Folder, ProfileBundle, ProfileLinkKind, Proof, Section } from "@/lib/types";
 import { AddChip } from "./Badge";
 import { FolderCard, SectionCardView } from "./Cards";
 import { ProofCard } from "./ProofCard";
 import ShareCardButton from "./ShareCardButton";
 import { CardSheet, EditProfileSheet, FolderSheet, SectionMenuSheet, SectionSheet, ErrorLine } from "./Sheets";
+
+const LINK_ICONS: Record<ProfileLinkKind, LucideIcon> = {
+  cv: FileText,
+  website: Globe,
+  linkedin: Linkedin,
+  github: Github,
+  x: Twitter,
+  instagram: Instagram,
+  youtube: Youtube,
+  other: LinkIcon,
+};
 
 export function ProfileView({
   bundle,
@@ -30,6 +42,8 @@ export function ProfileView({
   publicPreview?: boolean;
 }) {
   const { profile, folders, sections, cards, proofs, reactions } = bundle;
+  // Older bundles predate links — treat a missing list as empty.
+  const links = profile.links ?? [];
   const [sheet, setSheet] = useState<
     | { kind: "profile" }
     | { kind: "folder"; folder?: Folder; section?: Section }
@@ -333,6 +347,26 @@ export function ProfileView({
           <p className="mt-3 text-[12.5px] leading-[1.55]" style={{ color: "var(--text-soft)" }}>
             {profile.bio}
           </p>
+        )}
+
+        {links.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {links.map((link) => {
+              const Icon = LINK_ICONS[link.kind] ?? LinkIcon;
+              return (
+                <a
+                  key={link.id}
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="chip"
+                  aria-label={`${link.label}: ${link.url}`}
+                >
+                  <Icon size={12} /> {link.label}
+                </a>
+              );
+            })}
+          </div>
         )}
 
         <div className="mt-4 flex items-start">

@@ -20,6 +20,74 @@ export interface Verification {
 export type ThemeName = "warm" | "slate" | "moss" | "ink";
 export type BackgroundName = "paper" | "plain" | "dots" | "lines" | "sunrise" | "custom";
 
+export type ProfileLinkKind = "cv" | "website" | "linkedin" | "github" | "x" | "instagram" | "youtube" | "other";
+
+export interface ProfileLink {
+  id: string;
+  label: string;
+  url: string;
+  kind: ProfileLinkKind;
+}
+
+export const PROFILE_LINK_KINDS: ProfileLinkKind[] = [
+  "cv",
+  "website",
+  "linkedin",
+  "github",
+  "x",
+  "instagram",
+  "youtube",
+  "other",
+];
+
+export const PROFILE_LINK_KIND_LABELS: Record<ProfileLinkKind, string> = {
+  cv: "CV",
+  website: "Website",
+  linkedin: "LinkedIn",
+  github: "GitHub",
+  x: "X",
+  instagram: "Instagram",
+  youtube: "YouTube",
+  other: "Link",
+};
+
+/** Normalise a bare domain the user typed into a full https URL. */
+export function normalizeLinkUrl(raw: string): string {
+  const value = raw.trim();
+  if (!value) return "";
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return value;
+  return `https://${value}`;
+}
+
+function isProfileLinkKind(v: unknown): v is ProfileLinkKind {
+  return typeof v === "string" && (PROFILE_LINK_KINDS as string[]).includes(v);
+}
+
+/** Sanitize whatever came out of the database into clean ProfileLinks. */
+export function normalizeProfileLinks(raw: unknown): ProfileLink[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ProfileLink[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const label = typeof row.label === "string" ? row.label.trim() : "";
+    const url = typeof row.url === "string" ? normalizeLinkUrl(row.url) : "";
+    if (!label || !url) continue;
+    try {
+      new URL(url);
+    } catch {
+      continue;
+    }
+    out.push({
+      id: typeof row.id === "string" && row.id ? row.id : `link-${out.length}`,
+      label: label.slice(0, 40),
+      url: url.slice(0, 300),
+      kind: isProfileLinkKind(row.kind) ? row.kind : "other",
+    });
+  }
+  return out;
+}
+
 export interface Profile {
   id: string;
   username: string;
@@ -35,6 +103,8 @@ export interface Profile {
   goalTitle: string;
   goalProgress: number;
   joinedLabel: string;
+  /** Public links under the photo: CV, websites, LinkedIn, … */
+  links: ProfileLink[];
 }
 
 export interface Folder {

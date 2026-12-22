@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   Award,
   Check,
+  ChevronDown,
   Code2,
   Github,
   ImagePlus,
@@ -55,6 +56,9 @@ export function AddProofForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [folderSheet, setFolderSheet] = useState(false);
+  // Verification lives behind one collapsed disclosure — the main form is
+  // photo + caption + folder + visibility, like Instagram or LinkedIn.
+  const [verifyOpen, setVerifyOpen] = useState(false);
 
   // Folders arrive asynchronously: pick the first one once they exist, and drop
   // a selection that no longer points at a real folder.
@@ -181,102 +185,7 @@ export function AddProofForm({
 
   return (
     <form onSubmit={save} className="space-y-4 px-4 pt-3">
-      {/* 1 · sources */}
-      <section>
-        <p className="label mb-2">1 · Connect a source</p>
-        <div className="card p-3">
-          <div className="flex items-center gap-2">
-            <Github size={15} style={{ color: "var(--muted)" }} />
-            <span className="text-[12px] font-semibold">GitHub repository</span>
-            {verification.provider === "github" && <Check size={13} style={{ color: "var(--sage-ink)" }} />}
-          </div>
-          <div className="mt-2 flex gap-2">
-            <input className="field flex-1" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repo or the repo URL" />
-            <button type="button" className="btn small" onClick={fetchGithub} disabled={fetching !== null || !repo.trim()}>
-              {fetching === "github" ? <Loader2 size={13} className="animate-spin" /> : "Fetch"}
-            </button>
-          </div>
-
-          <div className="mt-4 flex items-center gap-2">
-            <Code2 size={15} style={{ color: "var(--muted)" }} />
-            <span className="text-[12px] font-semibold">LeetCode profile</span>
-            {verification.provider === "leetcode" && <Check size={13} style={{ color: "var(--sage-ink)" }} />}
-          </div>
-          <div className="mt-2 flex gap-2">
-            <input className="field flex-1" value={leetcode} onChange={(e) => setLeetcode(e.target.value)} placeholder="your LeetCode username" />
-            <button type="button" className="btn small" onClick={fetchLeetcode} disabled={fetching !== null || !leetcode.trim()}>
-              {fetching === "leetcode" ? <Loader2 size={13} className="animate-spin" /> : "Fetch"}
-            </button>
-          </div>
-
-          <div className="mt-4 flex items-center gap-2">
-            <Award size={15} style={{ color: "var(--muted)" }} />
-            <span className="text-[12px] font-semibold">Certificate link</span>
-            {verification.provider === "certificate" && <Check size={13} style={{ color: "var(--sage-ink)" }} />}
-          </div>
-          <div className="mt-2 flex gap-2">
-            <input className="field flex-1" value={certUrl} onChange={(e) => setCertUrl(e.target.value)} placeholder="https://… certificate or credential page" inputMode="url" />
-            <button type="button" className="btn small" onClick={fetchCertificate} disabled={fetching !== null || !certUrl.trim()}>
-              {fetching === "certificate" ? <Loader2 size={13} className="animate-spin" /> : "Fetch"}
-            </button>
-          </div>
-          <p className="mt-2 text-[10.5px] leading-relaxed" style={{ color: "var(--muted-2)" }}>
-            A certificate link is checked that the page loads — it proves the link is live, not who issued it or
-            who earned it. Nothing here is shown as verified unless it was fetched.
-          </p>
-        </div>
-      </section>
-
-      {/* 2 · fetched */}
-      {fetched && (
-        <section className="rounded-2xl border p-3" style={{ borderColor: "var(--sage-line)", background: "#fbfdf8" }}>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11.5px] font-semibold" style={{ color: "var(--sage-ink)" }}>
-              Fetched — not typed
-            </span>
-            <VerificationBadge verification={fetched} compact />
-          </div>
-          <p className="mono mt-2 break-words text-[10.5px]" style={{ color: "#40532f" }}>
-            {fetched.fact}
-          </p>
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <a href={fetched.sourceUrl} target="_blank" rel="noreferrer" className="mono truncate text-[10px]" style={{ color: "var(--sage-ink)" }}>
-              {fetched.sourceUrl}
-            </a>
-            <div className="flex gap-1.5">
-              <button type="button" className="btn small" onClick={() => { setFetched(null); setVerification({ status: "self" }); }}>
-                <X size={12} />
-              </button>
-              <button type="button" className="btn small fill" onClick={() => setVerification(fetched)}>
-                Use this proof
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 3 · words */}
-      <section>
-        <p className="label mb-2">2 · Your words</p>
-        <input
-          className="field"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="What did you learn or ship? One line."
-          maxLength={120}
-          required
-        />
-        <textarea
-          className="field mt-2"
-          rows={3}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="A little more: what clicked, what is next (optional)"
-          maxLength={500}
-        />
-      </section>
-
-      {/* photo */}
+      {/* photo first — like Instagram: photo + caption, done */}
       <section>
         <div
           className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed p-3"
@@ -330,9 +239,29 @@ export function AddProofForm({
         </div>
       </section>
 
-      {/* 4 · folder + visibility */}
+      {/* title + what you learned */}
       <section>
-        <p className="label mb-2">3 · Folder</p>
+        <input
+          className="field"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="What did you learn or ship? One line."
+          maxLength={120}
+          required
+        />
+        <textarea
+          className="field mt-2"
+          rows={3}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="A little more: what clicked, what is next (optional)"
+          maxLength={500}
+        />
+      </section>
+
+      {/* folder */}
+      <section>
+        <p className="label mb-2">Folder</p>
         <div className="flex flex-wrap gap-2">
           {folders.map((f) => (
             <button
@@ -357,8 +286,9 @@ export function AddProofForm({
         )}
       </section>
 
+      {/* visibility */}
       <section>
-        <p className="label mb-2">4 · Who can see it</p>
+        <p className="label mb-2">Who can see it</p>
         <div className="flex gap-2">
           <button
             type="button"
@@ -387,21 +317,120 @@ export function AddProofForm({
         </div>
       </section>
 
-      <section>
-        <p className="label mb-2">5 · Proof link (optional)</p>
-        <input className="field" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://…" inputMode="url" />
-      </section>
+      {/* verify — collapsed by default; everything about sources lives here */}
+      <section className="rounded-2xl border" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+        <button
+          type="button"
+          onClick={() => setVerifyOpen((v) => !v)}
+          aria-expanded={verifyOpen}
+          className="flex w-full items-center justify-between px-3.5 py-3 text-left"
+        >
+          <span className="flex items-center gap-2 text-[12px] font-semibold">
+            Verify (optional)
+            {verification.status === "verified" && (
+              <span className="flex items-center gap-1 text-[11px]" style={{ color: "var(--sage-ink)" }}>
+                <Check size={12} /> Verified
+              </span>
+            )}
+          </span>
+          <ChevronDown
+            size={15}
+            style={{ color: "var(--muted)", transform: verifyOpen ? "rotate(180deg)" : undefined }}
+          />
+        </button>
+        {verifyOpen && (
+          <div className="space-y-3 border-t px-3.5 py-3" style={{ borderColor: "var(--line)" }}>
+            <div>
+              <div className="flex items-center gap-2">
+                <Github size={15} style={{ color: "var(--muted)" }} />
+                <span className="text-[12px] font-semibold">GitHub repository</span>
+                {verification.provider === "github" && <Check size={13} style={{ color: "var(--sage-ink)" }} />}
+              </div>
+              <div className="mt-2 flex gap-2">
+                <input className="field flex-1" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repo or the repo URL" />
+                <button type="button" className="btn small" onClick={fetchGithub} disabled={fetching !== null || !repo.trim()}>
+                  {fetching === "github" ? <Loader2 size={13} className="animate-spin" /> : "Fetch"}
+                </button>
+              </div>
+            </div>
 
-      <section className="rounded-2xl border p-3" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
-        <p className="text-[11px] font-semibold">This proof will show</p>
-        <div className="mt-2 flex items-center gap-2">
-          <VerificationBadge verification={verification} />
-          {verification.fact && (
-            <span className="mono truncate text-[10px]" style={{ color: "var(--muted-2)" }}>
-              {verification.fact}
-            </span>
-          )}
-        </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <Code2 size={15} style={{ color: "var(--muted)" }} />
+                <span className="text-[12px] font-semibold">LeetCode profile</span>
+                {verification.provider === "leetcode" && <Check size={13} style={{ color: "var(--sage-ink)" }} />}
+              </div>
+              <div className="mt-2 flex gap-2">
+                <input className="field flex-1" value={leetcode} onChange={(e) => setLeetcode(e.target.value)} placeholder="your LeetCode username" />
+                <button type="button" className="btn small" onClick={fetchLeetcode} disabled={fetching !== null || !leetcode.trim()}>
+                  {fetching === "leetcode" ? <Loader2 size={13} className="animate-spin" /> : "Fetch"}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center gap-2">
+                <Award size={15} style={{ color: "var(--muted)" }} />
+                <span className="text-[12px] font-semibold">Certificate link</span>
+                {verification.provider === "certificate" && <Check size={13} style={{ color: "var(--sage-ink)" }} />}
+              </div>
+              <div className="mt-2 flex gap-2">
+                <input className="field flex-1" value={certUrl} onChange={(e) => setCertUrl(e.target.value)} placeholder="https://… certificate or credential page" inputMode="url" />
+                <button type="button" className="btn small" onClick={fetchCertificate} disabled={fetching !== null || !certUrl.trim()}>
+                  {fetching === "certificate" ? <Loader2 size={13} className="animate-spin" /> : "Fetch"}
+                </button>
+              </div>
+              <p className="mt-2 text-[10.5px] leading-relaxed" style={{ color: "var(--muted-2)" }}>
+                A certificate link is checked that the page loads — it proves the link is live, not who issued it or
+                who earned it. Nothing here is shown as verified unless it was fetched.
+              </p>
+            </div>
+
+            {fetched && (
+              <div className="rounded-2xl border p-3" style={{ borderColor: "var(--sage-line)", background: "#fbfdf8" }}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11.5px] font-semibold" style={{ color: "var(--sage-ink)" }}>
+                    Fetched — not typed
+                  </span>
+                  <VerificationBadge verification={fetched} compact />
+                </div>
+                <p className="mono mt-2 break-words text-[10.5px]" style={{ color: "#40532f" }}>
+                  {fetched.fact}
+                </p>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <a href={fetched.sourceUrl} target="_blank" rel="noreferrer" className="mono truncate text-[10px]" style={{ color: "var(--sage-ink)" }}>
+                    {fetched.sourceUrl}
+                  </a>
+                  <div className="flex gap-1.5">
+                    <button type="button" className="btn small" onClick={() => { setFetched(null); setVerification({ status: "self" }); }}>
+                      <X size={12} />
+                    </button>
+                    <button type="button" className="btn small fill" onClick={() => setVerification(fetched)}>
+                      Use this proof
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div>
+              <p className="label mb-2">Proof link (optional)</p>
+              <input className="field" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://…" inputMode="url" />
+            </div>
+
+            <div>
+              <p className="text-[11px] font-semibold">This proof will show</p>
+              <div className="mt-2 flex items-center gap-2">
+                <VerificationBadge verification={verification} />
+                {verification.fact && (
+                  <span className="mono truncate text-[10px]" style={{ color: "var(--muted-2)" }}>
+                    {verification.fact}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       <ErrorLine message={error} />

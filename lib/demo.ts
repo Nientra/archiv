@@ -57,6 +57,7 @@ function emptyState(): DemoState {
       goalTitle: "",
       goalProgress: 0,
       joinedLabel: joinedLabel(),
+      links: [],
     },
     folders: [],
     sections: [],
@@ -81,7 +82,9 @@ function load(): DemoState {
     }
     const parsed = JSON.parse(raw) as DemoState;
     if (!parsed.profile || !Array.isArray(parsed.proofs)) return emptyState();
-    return { ...emptyState(), ...parsed };
+    // Older saved states predate links — fill in the new profile fields.
+    const fresh = emptyState();
+    return { ...fresh, ...parsed, profile: { ...fresh.profile, ...parsed.profile } };
   } catch {
     return emptyState();
   }

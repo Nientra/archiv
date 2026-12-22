@@ -17,7 +17,7 @@ import type {
   Visibility,
   ReactionCounts,
 } from "./types";
-import { ACCENTS, SELF_VERIFICATION } from "./types";
+import { ACCENTS, SELF_VERIFICATION, normalizeProfileLinks } from "./types";
 import type { ProofInput } from "./demo";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -105,6 +105,7 @@ function mapProfile(row: Row): Profile {
     goalTitle: str(row.goal_title),
     goalProgress: typeof row.goal_progress === "number" ? row.goal_progress : 0,
     joinedLabel: row.created_at ? joinedLabel(str(row.created_at)) : "",
+    links: normalizeProfileLinks(row.links),
   };
 }
 
@@ -340,6 +341,7 @@ export async function updateProfile(userId: string, patch: Partial<Profile>): Pr
   if (patch.themeMode !== undefined) dbPatch.theme_mode = patch.themeMode;
   if (patch.background !== undefined) dbPatch.background = patch.background;
   if (patch.backgroundUrl !== undefined) dbPatch.background_url = patch.backgroundUrl;
+  if (patch.links !== undefined) dbPatch.links = normalizeProfileLinks(patch.links);
   const { error } = await client().from("profiles").update(dbPatch).eq("id", userId);
   if (error) throw new Error(error.message);
 }

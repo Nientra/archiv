@@ -41,12 +41,17 @@ begin
   end if;
 
   -- Profile: bio, location and the current goal Subash picked.
+  -- Links are his verified public ones only; LinkedIn and CV are not here
+  -- because their URLs are unknown — he adds them in Edit profile.
+  -- NOTE: run migration 002_profile_links.sql (or the full schema.sql)
+  -- before this file on a database created before profile links existed.
   update public.profiles
      set name = 'Subash',
          bio = 'B.Tech AI & Data Science student at VSB College of Engineering Technical Campus, Coimbatore. Founder of Nientra — Work Less. Win More. I learn by building, and I post a little proof of what I learned every day: hacking, Japanese, and building things with AI.',
          location = 'Coimbatore, India',
          goal_title = 'JLPT N4',
-         goal_progress = 68
+         goal_progress = 68,
+         links = '[{"id":"seed-website","label":"Portfolio","url":"https://subashmk.xyz","kind":"website"},{"id":"seed-nientra","label":"Nientra","url":"https://nientra.xyz","kind":"website"},{"id":"seed-github","label":"GitHub","url":"https://github.com/subasmk","kind":"github"}]'::jsonb
    where id = owner_id;
 
   -- Folders (top-level skills row).

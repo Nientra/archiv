@@ -14,9 +14,18 @@
 // nothing is marked verified without a server-side fetch.
 
 import * as store from "./store";
-import type { SectionCard, Verification } from "./types";
+import type { ProfileLink, SectionCard, Verification } from "./types";
 
 const SELF: Verification = { status: "self" };
+
+/** Verified public links for Subash — only URLs that are known to be his.
+ *  LinkedIn and CV are NOT here: their URLs are unknown, so he adds them
+ *  himself in Edit profile. */
+export const STARTER_LINKS: ProfileLink[] = [
+  { id: "starter-website", label: "Portfolio", url: "https://subashmk.xyz", kind: "website" },
+  { id: "starter-nientra", label: "Nientra", url: "https://nientra.xyz", kind: "website" },
+  { id: "starter-github", label: "GitHub", url: "https://github.com/subasmk", kind: "github" },
+];
 
 export const STARTER_PROFILE = {
   name: "Subash",
@@ -212,6 +221,9 @@ export async function loadStarterContent(userId: string): Promise<StarterResult>
     location: STARTER_PROFILE.location,
     goalTitle: STARTER_PROFILE.goalTitle,
     goalProgress: STARTER_PROFILE.goalProgress,
+    // Links survive the starter load: only fill in the starter links when
+    // the owner has none of their own yet.
+    ...((existing?.profile.links?.length ?? 0) === 0 ? { links: STARTER_LINKS } : {}),
   });
 
   const folderIds = new Map<string, string>();

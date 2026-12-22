@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Bookmark, Check, Globe, Heart, Loader2, Lock, MessageCircle, Pin, Share2, Trash2 } from "lucide-react";
+import { ArrowLeft, Bookmark, Check, ChevronDown, Globe, Heart, Loader2, Lock, MessageCircle, MoreHorizontal, Pin, Share2, Trash2 } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
 import { VerificationBadge } from "@/components/Badge";
 import ShareCardButton from "@/components/ShareCardButton";
@@ -35,6 +35,10 @@ export default function ProofPage() {
   const [likes, setLikes] = useState(0);
   const [saves, setSaves] = useState(0);
   const [photoIndex, setPhotoIndex] = useState(0);
+  // Verification detail lives behind one collapsed disclosure — the page
+  // reads like a social post until the owner asks for it.
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const id = params.id ?? "";
   const photos = data ? (data.proof.photos.length > 0 ? data.proof.photos : data.proof.photoUrl ? [data.proof.photoUrl] : []) : [];
@@ -299,67 +303,75 @@ export default function ProofPage() {
           )}
         </div>
 
-        {/* ------------------------------------------------ the ledger */}
-        <section
-          className="mt-4 rounded-2xl border p-3.5"
-          style={{
-            borderColor: verified ? "var(--sage-line)" : "var(--line)",
-            borderLeft: `3px solid ${verified ? "#7fae72" : "#dfc5a6"}`,
-            background: verified ? "#fbfdf8" : "rgba(253,246,236,0.75)",
-          }}
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <VerificationBadge verification={proof.verification} />
-            <span className="text-[11.5px] font-semibold" style={{ color: verified ? "var(--sage-ink)" : "var(--muted)" }}>
-              {verified ? "Fetched from a source — not typed by hand" : "Only the owner can attest this"}
-            </span>
-          </div>
+        {/* ------------------------------------------------ verification: one compact line */}
+        <div className="mt-4 flex items-center gap-2">
+          <VerificationBadge verification={proof.verification} />
+          <span className="text-[11.5px]" style={{ color: verified ? "var(--sage-ink)" : "var(--muted)" }}>
+            {verified ? "Fetched from a source — not typed by hand" : "Self-attested — only the owner can attest this"}
+          </span>
+        </div>
 
-          {verified ? (
-            <>
-              <div className="mono mt-2.5 space-y-1.5 border-t pt-2.5 text-[10px]" style={{ borderColor: "#e6efdd", color: "#40532f" }}>
-                <div className="flex gap-2">
-                  <span className="w-[58px] shrink-0" style={{ color: "#9bb48c" }}>source</span>
-                  <span className="break-all">{proof.verification.sourceUrl}</span>
-                </div>
-                <div className="flex gap-2">
-                  <span className="w-[58px] shrink-0" style={{ color: "#9bb48c" }}>checked</span>
-                  <span>{proof.verification.fact}</span>
-                </div>
-                {proof.verification.checkedAt && (
-                  <div className="flex gap-2">
-                    <span className="w-[58px] shrink-0" style={{ color: "#9bb48c" }}>fetched</span>
-                    <span>{new Date(proof.verification.checkedAt).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+        {/* --------------------------------------- verification detail, collapsed */}
+        <section className="mt-3 rounded-2xl border" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+          <button
+            type="button"
+            onClick={() => setVerifyOpen((v) => !v)}
+            aria-expanded={verifyOpen}
+            className="flex w-full items-center justify-between px-3.5 py-3 text-left"
+          >
+            <span className="text-[12px] font-semibold">{isOwner ? "Verify (optional)" : "Verification"}</span>
+            <ChevronDown
+              size={15}
+              style={{ color: "var(--muted)", transform: verifyOpen ? "rotate(180deg)" : undefined }}
+            />
+          </button>
+          {verifyOpen && (
+            <div className="space-y-3 border-t px-3.5 py-3" style={{ borderColor: "var(--line)" }}>
+              {verified ? (
+                <>
+                  <div className="mono space-y-1.5 text-[10px]" style={{ color: "#40532f" }}>
+                    <div className="flex gap-2">
+                      <span className="w-[58px] shrink-0" style={{ color: "#9bb48c" }}>source</span>
+                      <span className="break-all">{proof.verification.sourceUrl}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <span className="w-[58px] shrink-0" style={{ color: "#9bb48c" }}>checked</span>
+                      <span>{proof.verification.fact}</span>
+                    </div>
+                    {proof.verification.checkedAt && (
+                      <div className="flex gap-2">
+                        <span className="w-[58px] shrink-0" style={{ color: "#9bb48c" }}>fetched</span>
+                        <span>{new Date(proof.verification.checkedAt).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              {safeHref(proof.verification.sourceUrl ?? "") && (
-                <a
-                  href={safeHref(proof.verification.sourceUrl ?? "") ?? "#"}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mono mt-2.5 inline-block text-[10px] underline"
-                  style={{ color: "var(--sage-ink)" }}
-                >
-                  open the source ↗
-                </a>
+                  {safeHref(proof.verification.sourceUrl ?? "") && (
+                    <a
+                      href={safeHref(proof.verification.sourceUrl ?? "") ?? "#"}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mono inline-block text-[10px] underline"
+                      style={{ color: "var(--sage-ink)" }}
+                    >
+                      open the source ↗
+                    </a>
+                  )}
+                </>
+              ) : (
+                <p className="text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
+                  Nothing here could be fetched, so it is marked as the owner&apos;s own word. A workshop, an event or work
+                  done inside a team cannot be checked by an API — this is what that looks like.
+                </p>
               )}
-            </>
-          ) : (
-            <p className="mt-2 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
-              Nothing here could be fetched, so it is marked as the owner&apos;s own word. A workshop, an event or work
-              done inside a team cannot be checked by an API — this is what that looks like.
-            </p>
+              <p className="serif text-[12.5px] italic" style={{ color: "var(--muted)" }}>
+                &ldquo;The source is fetched. The words around it are mine.&rdquo;
+              </p>
+              {isOwner && !verified && (
+                <VerifyProof proof={proof} onApplied={() => void act("verify", async () => {})} />
+              )}
+            </div>
           )}
         </section>
-
-        <p className="serif mt-3 text-[12.5px] italic" style={{ color: "var(--muted)" }}>
-          &ldquo;The source is fetched. The words around it are mine.&rdquo;
-        </p>
-
-        {isOwner && !verified && (
-          <VerifyProof proof={proof} onApplied={() => void act("verify", async () => {})} />
-        )}
 
         {proof.links.length > 0 && (
           <div className="mt-4 space-y-2">
@@ -388,51 +400,76 @@ export default function ProofPage() {
         )}
 
         {isOwner && (
-          <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="relative mt-4 flex justify-end">
             <button
               type="button"
-              className="btn"
-              disabled={busy === "pin"}
-              onClick={() => act("pin", () => store.togglePin(proof.id))}
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-label="Proof options"
+              aria-expanded={menuOpen}
+              className="flex h-9 w-9 items-center justify-center rounded-full border"
+              style={{ borderColor: "var(--line-2)", color: "var(--muted)" }}
             >
-              {busy === "pin" ? <Loader2 size={14} className="animate-spin" /> : <Pin size={14} />}
-              {proof.pinned ? "Unpin" : "Pin"}
+              <MoreHorizontal size={16} />
             </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={busy === "vis"}
-              onClick={() =>
-                act("vis", () =>
-                  store.updateProof(proof.id, { visibility: proof.visibility === "public" ? "private" : "public" }),
-                )
-              }
-            >
-              {busy === "vis" ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : proof.visibility === "public" ? (
-                <Lock size={14} />
-              ) : (
-                <Globe size={14} />
-              )}
-              {proof.visibility === "public" ? "Make private" : "Make public"}
-            </button>
-            <button
-              type="button"
-              className="btn col-span-2"
-              style={{ color: "#a32d2d", borderColor: "#f0d3d3" }}
-              disabled={busy === "del"}
-              onClick={async () => {
-                if (!window.confirm("Delete this proof? This cannot be undone.")) return;
-                await act("del", async () => {
-                  await store.deleteProof(proof.id);
-                  router.push(`/u/${profile.username}`);
-                });
-              }}
-            >
-              {busy === "del" ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
-              Delete proof
-            </button>
+            {menuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
+                <div
+                  className="card absolute right-0 top-11 z-50 w-52 overflow-hidden p-1"
+                  style={{ boxShadow: "0 12px 28px rgba(60,40,20,0.16)" }}
+                >
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[12.5px] font-semibold"
+                    disabled={busy === "pin"}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      void act("pin", () => store.togglePin(proof.id));
+                    }}
+                  >
+                    {busy === "pin" ? <Loader2 size={14} className="animate-spin" /> : <Pin size={14} />}
+                    {proof.pinned ? "Unpin" : "Pin"}
+                  </button>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[12.5px] font-semibold"
+                    disabled={busy === "vis"}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      void act("vis", () =>
+                        store.updateProof(proof.id, { visibility: proof.visibility === "public" ? "private" : "public" }),
+                      );
+                    }}
+                  >
+                    {busy === "vis" ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : proof.visibility === "public" ? (
+                      <Lock size={14} />
+                    ) : (
+                      <Globe size={14} />
+                    )}
+                    {proof.visibility === "public" ? "Make private" : "Make public"}
+                  </button>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[12.5px] font-semibold"
+                    style={{ color: "#a32d2d" }}
+                    disabled={busy === "del"}
+                    onClick={async () => {
+                      setMenuOpen(false);
+                      if (!window.confirm("Delete this proof? This cannot be undone.")) return;
+                      await act("del", async () => {
+                        await store.deleteProof(proof.id);
+                        router.push(`/u/${profile.username}`);
+                      });
+                    }}
+                  >
+                    {busy === "del" ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                    Delete proof
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
 

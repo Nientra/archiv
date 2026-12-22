@@ -5,8 +5,8 @@ import { Loader2, X } from "lucide-react";
 import { safeUsername } from "@/lib/format";
 import { compressPhoto } from "@/lib/image";
 import * as store from "@/lib/store";
-import type { Folder, Profile, Section, Verification, Visibility } from "@/lib/types";
-import { ACCENTS } from "@/lib/types";
+import type { Folder, Profile, ProfileLink, Section, Verification, Visibility } from "@/lib/types";
+import { ACCENTS, PROFILE_LINK_KINDS, PROFILE_LINK_KIND_LABELS, normalizeLinkUrl } from "@/lib/types";
 import { verifyGithub } from "@/lib/verify";
 
 export function Sheet({
@@ -351,6 +351,7 @@ export function EditProfileSheet({
   const [location, setLocation] = useState(profile.location);
   const [goalTitle, setGoalTitle] = useState(profile.goalTitle);
   const [goalProgress, setGoalProgress] = useState(profile.goalProgress);
+  const [links, setLinks] = useState<ProfileLink[]>(profile.links ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [look, setLook] = useState<"theme" | "background" | "images">("theme");
@@ -381,6 +382,28 @@ export function EditProfileSheet({
     }
   }
 
+  function addLink() {
+    setLinks((prev) => [
+      ...prev,
+      {
+        id: `link-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        label: "",
+        url: "",
+        kind: "website",
+      },
+    ]);
+  }
+
+  function moveLink(index: number, direction: -1 | 1) {
+    setLinks((prev) => {
+      const next = [...prev];
+      const target = index + direction;
+      if (target < 0 || target >= next.length) return prev;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -388,6 +411,21 @@ export function EditProfileSheet({
     try {
       const clean = safeUsername(username);
       if (clean.length < 3) throw new Error("Usernames need at least 3 letters, numbers or underscores.");
+      // Links: drop empty rows, normalise bare domains to https://, reject bad URLs.
+      const cleanLinks: ProfileLink[] = [];
+      for (const link of links) {
+        const label = link.label.trim();
+        const url = normalizeLinkUrl(link.url);
+        if (!label && !url) continue;
+        if (!label) throw new Error("Every link needs a label.");
+        if (!url) throw new Error("Every link needs a URL.");
+        try {
+          new URL(url);
+        } catch {
+          throw new Error(`"${label}" is not a valid link — check the URL.`);
+        }
+        cleanLinks.push({ id: link.id, label: label.slice(0, 40), url: url.slice(0, 300), kind: link.kind });
+      }
       await onSave({
         name: name.trim() || "Your name",
         username: clean,
@@ -395,6 +433,7 @@ export function EditProfileSheet({
         location: location.trim(),
         goalTitle: goalTitle.trim(),
         goalProgress: Math.max(0, Math.min(100, Number(goalProgress) || 0)),
+        links: cleanLinks,
       });
       onClose();
     } catch (err) {
@@ -431,6 +470,82 @@ export function EditProfileSheet({
         <div>
           <label className="label">Location</label>
           <input className="field mt-1.5" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={40} placeholder="City, Country" />
+        </div>
+        <div className="rounded-xl border p-3" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+          <p className="label">Links — CV, websites, LinkedIn…</p>
+          <p className="mt-1 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
+            Shown under your photo on your profile. Anyone can see them — add only links you are happy to share.
+          </p>
+          {links.map((link, i) => (
+            <div key={link.id} className="mt-2 space-y-2 rounded-xl border p-2.5" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
+              <div className="flex gap-2">
+                <select
+                  className="field w-[110px] shrink-0"
+                  value={link.kind}
+                  onChange={(e) =>
+                    setLinks((prev) => prev.map((l) => (l.id === link.id ? { ...l, kind: e.target.value as ProfileLink["kind"] } : l)))
+                  }
+                  aria-label="Link type"
+                >
+                  {PROFILE_LINK_KINDS.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {PROFILE_LINK_KIND_LABELS[kind]}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  className="field min-w-0 flex-1"
+                  value={link.label}
+                  onChange={(e) =>
+                    setLinks((prev) => prev.map((l) => (l.id === link.id ? { ...l, label: e.target.value } : l)))
+                  }
+                  placeholder="Label, e.g. Portfolio"
+                  maxLength={40}
+                />
+                <button
+                  type="button"
+                  onClick={() => setLinks((prev) => prev.filter((l) => l.id !== link.id))}
+                  className="shrink-0 rounded-full p-1.5"
+                  style={{ color: "var(--muted)" }}
+                  aria-label="Remove link"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <input
+                className="field"
+                value={link.url}
+                onChange={(e) =>
+                  setLinks((prev) => prev.map((l) => (l.id === link.id ? { ...l, url: e.target.value } : l)))
+                }
+                placeholder="https://… or just the domain"
+                inputMode="url"
+              />
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  disabled={i === 0}
+                  onClick={() => moveLink(i, -1)}
+                  className="rounded-lg border px-2 py-1 text-[11px] font-semibold disabled:opacity-40"
+                  style={{ borderColor: "var(--line)" }}
+                >
+                  ↑ Move up
+                </button>
+                <button
+                  type="button"
+                  disabled={i === links.length - 1}
+                  onClick={() => moveLink(i, 1)}
+                  className="rounded-lg border px-2 py-1 text-[11px] font-semibold disabled:opacity-40"
+                  style={{ borderColor: "var(--line)" }}
+                >
+                  ↓ Move down
+                </button>
+              </div>
+            </div>
+          ))}
+          <button type="button" onClick={addLink} className="btn mt-2 w-full text-[12px]">
+            + Add link
+          </button>
         </div>
         <div className="flex gap-2">
           <div className="flex-1">

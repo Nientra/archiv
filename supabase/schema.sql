@@ -28,6 +28,7 @@ create table if not exists public.profiles (
   name text not null default '',
   bio text not null default '',
   location text not null default '',
+  links jsonb not null default '[]'::jsonb,
   avatar_url text,
   goal_title text not null default '',
   goal_progress int not null default 0 check (goal_progress between 0 and 100),
@@ -40,7 +41,7 @@ create table if not exists public.profiles (
 drop view if exists public.public_profiles;
 create view public.public_profiles
 with (security_invoker = false) as
-  select id, username, name, bio, location, avatar_url, banner_url, theme, theme_mode,
+  select id, username, name, bio, location, links, avatar_url, banner_url, theme, theme_mode,
          background, background_url, goal_title, goal_progress, created_at
   from public.profiles;
 
@@ -432,3 +433,12 @@ alter table public.profiles add column if not exists theme_mode text not null de
 alter table public.profiles add column if not exists background text not null default 'paper';
 alter table public.profiles add column if not exists background_url text;
 alter table public.profiles add column if not exists banner_url text;
+
+-- ---------------------------------------------------------------------------
+-- Profile links: CV, websites, LinkedIn and other sites (Dec 2026)
+-- ---------------------------------------------------------------------------
+-- Links live on the profiles row, so the existing row-level policies
+-- (profiles_select_own / profiles_update_own, owner-only) already cover
+-- them — no policy change. They are public by nature, so the
+-- public_profiles view exposes them alongside bio and location.
+alter table public.profiles add column if not exists links jsonb not null default '[]'::jsonb;
