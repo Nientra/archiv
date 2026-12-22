@@ -1,68 +1,92 @@
 "use client";
 
-import { ArrowRight, ImageOff, Link2, Pin } from "lucide-react";
+import { ImageOff, Link2, Lock, Pin } from "lucide-react";
+import { shortDate } from "@/lib/format";
 import type { Proof } from "@/lib/types";
-import { formatDateLabel } from "./ProfileHeader";
+import { VerificationBadge } from "./Badge";
 
-export default function ProofCard({
+export function ProofCard({
   proof,
   folderName,
   onOpen,
-  pinned = false,
+  width = 176,
+  fluid = false,
+  hidePinChip = false,
 }: {
   proof: Proof;
   folderName?: string;
   onOpen?: (proof: Proof) => void;
-  pinned?: boolean;
+  width?: number;
+  fluid?: boolean;
+  hidePinChip?: boolean;
 }) {
   const inner = (
     <>
-      <div className="relative h-40 overflow-hidden rounded-t-2xl bg-gradient-to-br from-peach-200 via-cream-200 to-sage-100 dark:from-[#4d382a] dark:via-[#3b2a1e] dark:to-[#2e3a28]">
+      <div className="relative" style={{ height: 104 }}>
         {proof.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={proof.photoUrl} alt={proof.title} className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-[var(--muted)]">
-            <ImageOff size={28} />
-            <span className="px-4 text-center font-display text-sm italic">Photo proof — add one next time</span>
+          <div className="flex h-full w-full items-center justify-center" style={{ background: "linear-gradient(160deg,#fdf1e0,#fbe6d2 62%,#f7ddc6)" }}>
+            <ImageOff size={18} style={{ color: "#c8a888" }} />
           </div>
         )}
-        {pinned && (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold text-cocoa-700 shadow-sm">
-            <Pin size={12} className="text-gold-500" /> Pinned
+        {proof.pinned && !hidePinChip && (
+          <span className="absolute left-2 top-2 flex h-5 items-center gap-1 rounded-full bg-white/90 px-1.5 text-[9px] font-bold" style={{ color: "#a8761f" }}>
+            <Pin size={9} /> Pinned
+          </span>
+        )}
+        {proof.visibility === "private" && (
+          <span className="absolute right-2 top-2 flex h-5 items-center gap-1 rounded-full bg-white/90 px-1.5 text-[9px] font-semibold" style={{ color: "var(--muted)" }} title="Only you can see this proof">
+            <Lock size={9} /> Private
           </span>
         )}
       </div>
-      <div className="p-4">
+
+      <div className="flex flex-1 flex-col p-[10px] pb-[11px]">
         {folderName && (
-          <span className="inline-block rounded-full bg-peach-100 px-2.5 py-0.5 text-xs font-semibold text-sunset-600 dark:bg-[var(--accent-soft)] dark:text-peach-200">
+          <span
+            className="self-start rounded-full px-2 py-[2px] text-[9px] font-semibold uppercase tracking-[0.06em]"
+            style={{ background: "var(--peach)", color: "var(--accent-deep)" }}
+          >
             {folderName}
           </span>
         )}
-        <h3 className="mt-2 font-display text-xl font-bold leading-snug">{proof.title}</h3>
-        <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-[var(--muted)]">{proof.description}</p>
-        <div className="mt-3 flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]">
-          <span>{formatDateLabel(proof.date)}</span>
-          <span className="inline-flex items-center gap-3">
-            {proof.links.length > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-sage-100 px-2 py-0.5 font-semibold text-sage-500 dark:bg-[#2e3a28] dark:text-sage-300">
-                <Link2 size={12} /> {proof.links.length} {proof.links.length === 1 ? "proof link" : "proof links"}
-              </span>
-            )}
-            <ArrowRight size={15} className="text-[var(--accent)]" />
-          </span>
+        <h4 className="serif mt-[7px] line-clamp-2 text-[13px] font-semibold leading-[1.32]">{proof.title}</h4>
+        <div className="mt-auto pt-2">
+          <VerificationBadge verification={proof.verification} compact />
+        </div>
+        <div
+          className="mono mt-2 flex items-center justify-between border-t pt-[7px] text-[9px]"
+          style={{ borderColor: "#f5e6d4", color: "var(--muted-2)" }}
+        >
+          <span>{shortDate(proof.date)}</span>
+          {proof.links.length > 0 && (
+            <span className="flex items-center gap-1">
+              <Link2 size={9} />
+              {proof.links.length}
+            </span>
+          )}
         </div>
       </div>
     </>
   );
 
-  const cls = "card-warm block w-full overflow-hidden rounded-2xl text-left transition hover:-translate-y-0.5 hover:shadow-warm";
+  const className = "card flex flex-col overflow-hidden text-left";
+  const style = fluid
+    ? { width: "100%", borderRadius: 16 }
+    : { width, flex: `0 0 ${width}px`, borderRadius: 16 };
+
   if (onOpen) {
     return (
-      <button type="button" onClick={() => onOpen(proof)} className={cls}>
+      <button type="button" onClick={() => onOpen(proof)} className={className} style={style}>
         {inner}
       </button>
     );
   }
-  return <article className={cls}>{inner}</article>;
+  return (
+    <article className={className} style={style}>
+      {inner}
+    </article>
+  );
 }

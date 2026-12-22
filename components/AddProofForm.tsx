@@ -1,101 +1,255 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Folder, ImagePlus, Link2, Plus, Save, X } from "lucide-react";
-import type { Folder as FolderType, ProofLink } from "@/lib/types";
-import { addProof } from "@/lib/store";
-import { isSupabaseConfigured, uploadProofPhoto } from "@/lib/supabase";
+import {
+  Award,
+  Check,
+  Code2,
+  Github,
+  ImagePlus,
+  Loader2,
+  Lock,
+  Globe,
+  X,
+} from "lucide-react";
+import { compressPhoto } from "@/lib/image";
+import { todayIso } from "@/lib/format";
+import * as store from "@/lib/store";
+import { verifyGithub, verifyLeetcode } from "@/lib/verify";
+import type { Folder, Verification } from "@/lib/types";
+import { VerificationBadge } from "./Badge";
+import { ErrorLine, FolderSheet } from "./Sheets";
 
-function todayIso(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
+type SourceKey = "github" | "leetcode" | "certificate";
 
-export default function AddProofForm({ folders }: { folders: FolderType[] }) {
+export function AddProofForm({
+  userId,
+  folders,
+  onFoldersChanged,
+}: {
+  userId: string;
+  folders: Folder[];
+  onFoldersChanged: () => Promise<void>;
+}) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
+
   const [date, setDate] = useState(todayIso());
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [links, setLinks] = useState<ProofLink[]>([{ label: "", url: "" }]);
-  const [folderId, setFolderId] = useState<string>(folders[0]?.id ?? "");
+  const [folderId, setFolderId] = useState<string | null>(folders[0]?.id ?? null);
+  const [visibility, setVisibility] = useState<"private" | "public">("private");
+  const [verification, setVerification] = useState<Verification>({ status: "self" });
+  const [linkUrl, setLinkUrl] = useState("");
+
+  const [repo, setRepo] = useState("");
+  const [leetcode, setLeetcode] = useState("");
+  const [certId, setCertId] = useState("");
+  const [certIssuer, setCertIssuer] = useState("");
+
+  const [fetching, setFetching] = useState<SourceKey | null>(null);
+  const [fetched, setFetched] = useState<Verification | null>(null);
+  const [photo, setPhoto] = useState<{ blob: Blob; dataUrl: string } | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [folderSheet, setFolderSheet] = useState(false);
 
-  function onPhotoFile(file: File | undefined) {
+  // Folders arrive asynchronously: pick the first one once they exist, and drop
+  // a selection that no longer points at a real folder.
+  useEffect(() => {
+    if (folders.length === 0) return;
+    if (!folderId || !folders.some((f) => f.id === folderId)) setFolderId(folders[0].id);
+  }, [folders, folderId]);
+
+  async function fetchGithub() {
+    setFetching("github");
+    setError("");
+    try {
+      const fact = await verifyGithub(repo);
+      setFetched({
+        status: "verified",
+        provider: "github",
+        label: fact.label,
+        sourceUrl: fact.sourceUrl,
+        fact: fact.fact,
+        checkedAt: new Date().toISOString(),
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not fetch that repository.");
+    } finally {
+      setFetching(null);
+    }
+  }
+
+  async function fetchLeetcode() {
+    setFetching("leetcode");
+    setError("");
+    try {
+      const fact = await verifyLeetcode(leetcode);
+      setFetched({
+        status: "verified",
+        provider: "leetcode",
+        label: fact.label,
+        sourceUrl: fact.sourceUrl,
+        fact: fact.fact,
+        checkedAt: new Date().toISOString(),
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not fetch that LeetCode profile.");
+    } finally {
+      setFetching(null);
+    }
+  }
+
+  async function pickPhoto(file: File | undefined) {
     if (!file) return;
-    setPhotoFile(file);
-    const reader = new FileReader();
-    reader.onload = () => setPhotoDataUrl(String(reader.result));
-    reader.readAsDataURL(file);
+    setPhotoBusy(true);
+    setError("");
+    try {
+      setPhoto(await compressPhoto(file));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That photo could not be prepared.");
+      setPhoto(null);
+    } finally {
+      setPhotoBusy(false);
+    }
   }
 
-  function setLink(i: number, patch: Partial<ProofLink>) {
-    setLinks((prev) => prev.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
+  async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim() || !folderId) {
-      setError("Add a title and pick a skill folder.");
+    if (!title.trim()) {
+      setError("Give the proof a title — one line about what you did.");
       return;
     }
-    setError("");
     setSaving(true);
-    const cleanLinks = links
-      .filter((l) => l.url.trim())
-      .map((l) => ({ label: l.label.trim() || l.url.trim(), url: l.url.trim() }));
-    // Photo: in Supabase mode upload to the proof-photos bucket and store
-    // the public URL; in demo mode (or if the upload fails) keep the
-    // local data-URL preview so saving never breaks.
-    let photoUrl: string | null = photoDataUrl;
-    if (photoFile && isSupabaseConfigured()) {
-      try {
-        const uploaded = await uploadProofPhoto(photoFile);
-        if (uploaded) photoUrl = uploaded;
-      } catch {
-        // fall back to the data-URL preview
+    setError("");
+    try {
+      let photoUrl: string | null = null;
+      if (photo) {
+        // A failed upload is a failed save: never a proof that quietly lost its photo.
+        photoUrl = await store.uploadPhoto(userId, photo);
       }
+      const proof = await store.addProof(userId, {
+        folderId,
+        title: title.trim(),
+        description: description.trim(),
+        photoUrl,
+        links: linkUrl.trim() ? [{ label: "Proof link", url: linkUrl.trim() }] : [],
+        date,
+        pinned: false,
+        visibility,
+        verification,
+      });
+      router.push(`/p/${proof.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the proof.");
+      setSaving(false);
     }
-    await addProof({
-      folderId,
-      title: title.trim(),
-      description: description.trim(),
-      photoUrl,
-      links: cleanLinks,
-      date,
-      pinned: false,
-    });
-    router.push(`/folders/${folderId}`);
   }
 
+  const activeFolder = folders.find((f) => f.id === folderId) ?? null;
+
   return (
-    <form onSubmit={handleSubmit} className="card-warm rise-in rounded-3xl p-5 sm:p-7">
-      <h1 className="font-display text-3xl font-bold sm:text-4xl">Add today&rsquo;s proof</h1>
-      <p className="mt-1 text-sm text-[var(--muted)]">A sentence is enough — with a photo and a link, it counts as proof.</p>
+    <form onSubmit={save} className="space-y-4 px-4 pt-3">
+      {/* 1 · sources */}
+      <section>
+        <p className="label mb-2">1 · Connect a source</p>
+        <div className="card p-3">
+          <div className="flex items-center gap-2">
+            <Github size={15} style={{ color: "var(--muted)" }} />
+            <span className="text-[12px] font-semibold">GitHub repository</span>
+            {verification.provider === "github" && <Check size={13} style={{ color: "var(--sage-ink)" }} />}
+          </div>
+          <div className="mt-2 flex gap-2">
+            <input className="field flex-1" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repo or the repo URL" />
+            <button type="button" className="btn small" onClick={fetchGithub} disabled={fetching !== null || !repo.trim()}>
+              {fetching === "github" ? <Loader2 size={13} className="animate-spin" /> : "Fetch"}
+            </button>
+          </div>
 
-      <label className="mt-6 block text-sm font-bold">
-        <span className="inline-flex items-center gap-1.5">
-          <CalendarDays size={15} className="text-[var(--accent)]" /> Date
-        </span>
+          <div className="mt-4 flex items-center gap-2">
+            <Code2 size={15} style={{ color: "var(--muted)" }} />
+            <span className="text-[12px] font-semibold">LeetCode profile</span>
+            {verification.provider === "leetcode" && <Check size={13} style={{ color: "var(--sage-ink)" }} />}
+          </div>
+          <div className="mt-2 flex gap-2">
+            <input className="field flex-1" value={leetcode} onChange={(e) => setLeetcode(e.target.value)} placeholder="your LeetCode username" />
+            <button type="button" className="btn small" onClick={fetchLeetcode} disabled={fetching !== null || !leetcode.trim()}>
+              {fetching === "leetcode" ? <Loader2 size={13} className="animate-spin" /> : "Fetch"}
+            </button>
+          </div>
+
+          <div className="mt-4 flex items-center gap-2">
+            <Award size={15} style={{ color: "var(--muted)" }} />
+            <span className="text-[12px] font-semibold">Certificate ID</span>
+          </div>
+          <div className="mt-2 flex gap-2">
+            <input className="field flex-1" value={certId} onChange={(e) => setCertId(e.target.value)} placeholder="e.g. NVIDIA-INCEPTION-2026" />
+            <input className="field w-[110px]" value={certIssuer} onChange={(e) => setCertIssuer(e.target.value)} placeholder="Issuer" />
+          </div>
+          <p className="mt-2 text-[10.5px] leading-relaxed" style={{ color: "var(--muted-2)" }}>
+            A certificate ID is recorded but not checked automatically, so it stays Self-attested until an issuer
+            integration exists. Nothing here is shown as verified unless it was fetched.
+          </p>
+        </div>
+      </section>
+
+      {/* 2 · fetched */}
+      {fetched && (
+        <section className="rounded-2xl border p-3" style={{ borderColor: "var(--sage-line)", background: "#fbfdf8" }}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] font-semibold" style={{ color: "var(--sage-ink)" }}>
+              Fetched — not typed
+            </span>
+            <VerificationBadge verification={fetched} compact />
+          </div>
+          <p className="mono mt-2 break-words text-[10.5px]" style={{ color: "#40532f" }}>
+            {fetched.fact}
+          </p>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <a href={fetched.sourceUrl} target="_blank" rel="noreferrer" className="mono truncate text-[10px]" style={{ color: "var(--sage-ink)" }}>
+              {fetched.sourceUrl}
+            </a>
+            <div className="flex gap-1.5">
+              <button type="button" className="btn small" onClick={() => { setFetched(null); setVerification({ status: "self" }); }}>
+                <X size={12} />
+              </button>
+              <button type="button" className="btn small fill" onClick={() => setVerification(fetched)}>
+                Use this proof
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 3 · words */}
+      <section>
+        <p className="label mb-2">2 · Your words</p>
         <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--panel-2)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
+          className="field"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="What did you learn or ship? One line."
+          maxLength={120}
+          required
         />
-      </label>
+        <textarea
+          className="field mt-2"
+          rows={3}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="A little more: what clicked, what is next (optional)"
+          maxLength={500}
+        />
+      </section>
 
-      <div className="mt-5">
-        <span className="text-sm font-bold">Photo</span>
+      {/* photo */}
+      <section>
         <div
-          className="mt-1.5 flex min-h-[150px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--panel-2)]/60 p-4 text-center"
+          className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed p-3"
+          style={{ borderColor: "#dfc5a6" }}
           onClick={() => fileRef.current?.click()}
           role="button"
           tabIndex={0}
@@ -103,137 +257,135 @@ export default function AddProofForm({ folders }: { folders: FolderType[] }) {
             if (e.key === "Enter") fileRef.current?.click();
           }}
         >
-          {photoDataUrl ? (
+          {photo ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photoDataUrl} alt="Proof preview" className="max-h-56 rounded-xl object-cover" />
+              <img src={photo.dataUrl} alt="Proof photo preview" className="h-16 w-16 rounded-xl object-cover" />
+              <span className="flex-1 text-[11.5px]" style={{ color: "var(--muted)" }}>
+                Photo ready · compressed before upload
+              </span>
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setPhotoDataUrl(null);
-                  setPhotoFile(null);
+                  setPhoto(null);
                   if (fileRef.current) fileRef.current.value = "";
                 }}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs font-semibold"
+                className="rounded-full p-1.5"
+                style={{ color: "var(--muted)" }}
+                aria-label="Remove photo"
               >
-                <X size={13} /> Remove photo
+                <X size={15} />
               </button>
             </>
           ) : (
             <>
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-peach-100 text-[var(--accent)] dark:bg-[var(--accent-soft)]">
-                <ImagePlus size={22} />
+              <span className="flex h-10 w-10 items-center justify-center rounded-full" style={{ background: "var(--peach)", color: "var(--accent)" }}>
+                {photoBusy ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={17} />}
               </span>
-              <span className="text-sm font-semibold">Drop a photo or click to browse</span>
-              <span className="text-xs text-[var(--muted)]">JPG or PNG — a desk, a notebook, anything that proves today</span>
+              <span className="flex-1 text-[11.5px]" style={{ color: "var(--muted)" }}>
+                Add a photo — resized to 1600px before it is saved
+              </span>
             </>
           )}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => onPhotoFile(e.target.files?.[0])}
-          />
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0])} />
         </div>
-      </div>
+      </section>
 
-      <label className="mt-5 block text-sm font-bold">
-        What did you learn today?
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="e.g. Practised Japanese verb conjugations and finally understood te-form…"
-          required
-          maxLength={120}
-          className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--panel-2)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
-        />
-      </label>
-
-      <label className="mt-5 block text-sm font-bold">
-        Tell us a little more <span className="font-normal text-[var(--muted)]">(optional)</span>
-        <textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="What did you do, what clicked, what is next?"
-          rows={3}
-          maxLength={500}
-          className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--panel-2)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
-        />
-      </label>
-
-      <div className="mt-5">
-        <span className="inline-flex items-center gap-1.5 text-sm font-bold">
-          <Link2 size={15} className="text-[var(--accent)]" /> Proof link
-          <span className="font-normal text-[var(--muted)]">— optional: notes, repo, video, article</span>
-        </span>
-        <div className="mt-1.5 space-y-2">
-          {links.map((link, i) => (
-            <div key={i} className="flex flex-col gap-2 sm:flex-row">
-              <input
-                value={link.label}
-                onChange={(e) => setLink(i, { label: e.target.value })}
-                placeholder="Label (e.g. My notes)"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel-2)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)] sm:w-1/3"
-              />
-              <input
-                value={link.url}
-                onChange={(e) => setLink(i, { url: e.target.value })}
-                placeholder="https://…"
-                inputMode="url"
-                className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel-2)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
-              />
-              {links.length > 1 && (
-                <button type="button" onClick={() => setLinks((prev) => prev.filter((_, idx) => idx !== i))} aria-label="Remove link" className="shrink-0 self-start rounded-xl border border-[var(--border)] px-2 py-2.5 text-[var(--muted)] sm:self-auto">
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => setLinks((prev) => [...prev, { label: "", url: "" }])}
-          className="mt-2 inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-3 py-1.5 text-xs font-semibold text-[var(--accent)]"
-        >
-          <Plus size={13} /> Add another link
-        </button>
-      </div>
-
-      <div className="mt-5">
-        <span className="inline-flex items-center gap-1.5 text-sm font-bold">
-          <Folder size={15} className="text-[var(--accent)]" /> Skill folder
-        </span>
-        <div className="mt-2 flex flex-wrap gap-2">
+      {/* 4 · folder + visibility */}
+      <section>
+        <p className="label mb-2">3 · Folder</p>
+        <div className="flex flex-wrap gap-2">
           {folders.map((f) => (
             <button
               key={f.id}
               type="button"
               onClick={() => setFolderId(f.id)}
               aria-pressed={folderId === f.id}
-              className={`rounded-full border px-3.5 py-2 text-sm font-semibold transition ${
-                folderId === f.id
-                  ? "sunset-gradient border-transparent text-white shadow-warm-sm"
-                  : "border-[var(--border)] bg-[var(--panel-2)] text-[var(--text)]"
-              }`}
+              className={`chip ${folderId === f.id ? "" : "neutral"}`}
+              style={folderId === f.id ? { background: "linear-gradient(100deg,#f6a97a,#e07a3f)", color: "#fffdf8" } : undefined}
             >
               {f.name}
             </button>
           ))}
+          <button type="button" className="chip add" onClick={() => setFolderSheet(true)}>
+            + New folder
+          </button>
         </div>
-      </div>
+        {folders.length === 0 && (
+          <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>
+            A proof needs a folder. Create one here and it lands in this form.
+          </p>
+        )}
+      </section>
 
-      {error && <p className="mt-4 text-sm font-medium text-red-600">{error}</p>}
+      <section>
+        <p className="label mb-2">4 · Who can see it</p>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setVisibility("private")}
+            className={`flex flex-1 items-center gap-2 rounded-xl border p-2.5 text-left ${visibility === "private" ? "" : ""}`}
+            style={{ borderColor: visibility === "private" ? "var(--accent)" : "var(--line)", background: "var(--panel)" }}
+          >
+            <Lock size={14} style={{ color: visibility === "private" ? "var(--accent)" : "var(--muted)" }} />
+            <span>
+              <span className="block text-[11.5px] font-semibold">Private</span>
+              <span className="block text-[10px]" style={{ color: "var(--muted)" }}>Only you</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setVisibility("public")}
+            className="flex flex-1 items-center gap-2 rounded-xl border p-2.5 text-left"
+            style={{ borderColor: visibility === "public" ? "var(--accent)" : "var(--line)", background: "var(--panel)" }}
+          >
+            <Globe size={14} style={{ color: visibility === "public" ? "var(--accent)" : "var(--muted)" }} />
+            <span>
+              <span className="block text-[11.5px] font-semibold">Public</span>
+              <span className="block text-[10px]" style={{ color: "var(--muted)" }}>On your profile</span>
+            </span>
+          </button>
+        </div>
+      </section>
 
-      <button
-        type="submit"
-        disabled={saving}
-        className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full sunset-gradient px-6 py-3.5 text-base font-bold text-white shadow-warm transition hover:opacity-90 disabled:opacity-60"
-      >
-        <Save size={18} /> {saving ? "Saving…" : "Save today's proof"}
+      <section>
+        <p className="label mb-2">5 · Proof link (optional)</p>
+        <input className="field" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://…" inputMode="url" />
+      </section>
+
+      <section className="rounded-2xl border p-3" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+        <p className="text-[11px] font-semibold">This proof will show</p>
+        <div className="mt-2 flex items-center gap-2">
+          <VerificationBadge verification={verification} />
+          {verification.fact && (
+            <span className="mono truncate text-[10px]" style={{ color: "var(--muted-2)" }}>
+              {verification.fact}
+            </span>
+          )}
+        </div>
+      </section>
+
+      <ErrorLine message={error} />
+
+      <button type="submit" className="btn fill w-full" disabled={saving}>
+        {saving ? <Loader2 size={16} className="animate-spin" /> : null}
+        {saving ? "Saving…" : "Save proof"}
       </button>
-      <p className="mt-3 text-center text-xs text-[var(--muted)]">Saved to your log — kept day by day.</p>
+      <p className="mono pb-2 text-center text-[9.5px]" style={{ color: "var(--muted-2)" }}>
+        {activeFolder ? `goes to ${activeFolder.name}` : "no folder yet"} · {date} · {visibility}
+      </p>
+
+      {folderSheet && (
+        <FolderSheet
+          onClose={() => setFolderSheet(false)}
+          onSave={async (name, color) => {
+            const created = await store.addFolder(userId, name, color);
+            await onFoldersChanged();
+            setFolderId(created.id);
+          }}
+        />
+      )}
     </form>
   );
 }

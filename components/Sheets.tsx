@@ -1,0 +1,450 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Loader2, X } from "lucide-react";
+import { safeUsername } from "@/lib/format";
+import type { Folder, Profile, Section, Verification } from "@/lib/types";
+import { ACCENTS } from "@/lib/types";
+import { verifyGithub } from "@/lib/verify";
+
+export function Sheet({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [onClose]);
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="serif text-xl font-semibold">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5" style={{ color: "var(--muted)" }}>
+            <X size={18} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function ErrorLine({ message }: { message: string }) {
+  if (!message) return null;
+  return (
+    <p className="mt-3 rounded-xl px-3 py-2 text-[12px] font-medium" style={{ background: "#fdecec", color: "#a32d2d" }}>
+      {message}
+    </p>
+  );
+}
+
+const SWATCHES = ["#e07a3f", "#5d9151", "#5b7fb8", "#d99a35", "#7a5fa8", "#3f9d8a"];
+
+export function FolderSheet({
+  folder,
+  onSave,
+  onClose,
+}: {
+  folder?: Folder | null;
+  onSave: (name: string, color: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(folder?.name ?? "");
+  const [color, setColor] = useState(folder?.color ?? SWATCHES[0]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await onSave(name.trim(), color);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the folder.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title={folder ? "Rename folder" : "New folder"} onClose={onClose}>
+      <form onSubmit={submit}>
+        <label className="label">Name</label>
+        <input
+          className="field mt-1.5"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="e.g. Hacking"
+          maxLength={40}
+          autoFocus
+          required
+        />
+        <label className="label mt-4 block">Colour</label>
+        <div className="mt-2 flex gap-2">
+          {SWATCHES.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setColor(c)}
+              aria-label={`Colour ${c}`}
+              className="h-8 w-8 rounded-full"
+              style={{ background: c, outline: color === c ? `2px solid ${c}` : "none", outlineOffset: 2 }}
+            />
+          ))}
+        </div>
+        <ErrorLine message={error} />
+        <button type="submit" disabled={busy} className="btn fill mt-5 w-full">
+          {busy ? <Loader2 size={16} className="animate-spin" /> : null}
+          {folder ? "Save folder" : "Create folder"}
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
+export function SectionSheet({
+  onSave,
+  onClose,
+}: {
+  onSave: (title: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await onSave(title.trim());
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create the section.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title="New section" onClose={onClose}>
+      <form onSubmit={submit}>
+        <label className="label">Title</label>
+        <input
+          className="field mt-1.5"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="e.g. Projects"
+          maxLength={30}
+          autoFocus
+          required
+        />
+        <p className="mt-3 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
+          A section is a row of cards on your profile — Projects, Achievements, whatever you want.
+        </p>
+        <ErrorLine message={error} />
+        <button type="submit" disabled={busy} className="btn fill mt-5 w-full">
+          {busy ? <Loader2 size={16} className="animate-spin" /> : null}
+          Create section
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
+export interface CardDraft {
+  title: string;
+  description: string;
+  linkLabel: string;
+  linkUrl: string;
+  dateLabel: string;
+  verification: Verification;
+}
+
+export function CardSheet({
+  sectionTitle,
+  onSave,
+  onClose,
+}: {
+  sectionTitle: string;
+  onSave: (draft: CardDraft) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [linkLabel, setLinkLabel] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [dateLabel, setDateLabel] = useState("");
+  const [repo, setRepo] = useState("");
+  const [verification, setVerification] = useState<Verification>({ status: "self" });
+  const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState("");
+
+  async function verify() {
+    setChecking(true);
+    setError("");
+    try {
+      const fact = await verifyGithub(repo);
+      setVerification({
+        status: "verified",
+        provider: "github",
+        label: "GitHub",
+        sourceUrl: fact.sourceUrl,
+        fact: fact.fact,
+        checkedAt: new Date().toISOString(),
+      });
+      if (!linkUrl) setLinkUrl(fact.sourceUrl);
+      if (!linkLabel) setLinkLabel("GitHub");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not verify that repository.");
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await onSave({
+        title: title.trim(),
+        description: description.trim(),
+        linkLabel: linkLabel.trim(),
+        linkUrl: linkUrl.trim(),
+        dateLabel: dateLabel.trim(),
+        verification,
+      });
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the card.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title={`Add to ${sectionTitle}`} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <div>
+          <label className="label">Title</label>
+          <input className="field mt-1.5" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. TrackMe" maxLength={60} autoFocus required />
+        </div>
+        <div>
+          <label className="label">One line about it</label>
+          <textarea className="field mt-1.5" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={160} />
+        </div>
+        <div className="flex gap-2">
+          <div className="flex-1">
+            <label className="label">Link label</label>
+            <input className="field mt-1.5" value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} placeholder="GitHub" maxLength={24} />
+          </div>
+          <div className="flex-[1.4]">
+            <label className="label">Link</label>
+            <input className="field mt-1.5" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://…" inputMode="url" />
+          </div>
+        </div>
+        <div>
+          <label className="label">Date label</label>
+          <input className="field mt-1.5" value={dateLabel} onChange={(e) => setDateLabel(e.target.value)} placeholder="Dec 2026 (optional)" maxLength={24} />
+        </div>
+
+        <div className="rounded-xl border p-3" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+          <p className="text-[11px] font-semibold">Verify this card from GitHub (optional)</p>
+          <p className="mt-1 text-[10.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
+            If this card is a repo, fetch it and the card carries a Verified badge with the repo as its source. Leave it empty and the card is marked Self-attested.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <input className="field flex-1" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repo" />
+            <button type="button" className="btn small" onClick={verify} disabled={checking || !repo.trim()}>
+              {checking ? <Loader2 size={13} className="animate-spin" /> : "Fetch"}
+            </button>
+          </div>
+          {verification.status === "verified" && (
+            <p className="mono mt-2 text-[10px]" style={{ color: "var(--sage-ink)" }}>
+              {verification.fact}
+            </p>
+          )}
+        </div>
+
+        <ErrorLine message={error} />
+        <button type="submit" disabled={busy} className="btn fill w-full">
+          {busy ? <Loader2 size={16} className="animate-spin" /> : null}
+          Save card
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
+export function EditProfileSheet({
+  profile,
+  onSave,
+  onClose,
+}: {
+  profile: Profile;
+  onSave: (patch: Partial<Profile>) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(profile.name);
+  const [username, setUsername] = useState(profile.username);
+  const [bio, setBio] = useState(profile.bio);
+  const [location, setLocation] = useState(profile.location);
+  const [goalTitle, setGoalTitle] = useState(profile.goalTitle);
+  const [goalProgress, setGoalProgress] = useState(profile.goalProgress);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const clean = safeUsername(username);
+      if (clean.length < 3) throw new Error("Usernames need at least 3 letters, numbers or underscores.");
+      await onSave({
+        name: name.trim() || "Your name",
+        username: clean,
+        bio: bio.trim(),
+        location: location.trim(),
+        goalTitle: goalTitle.trim(),
+        goalProgress: Math.max(0, Math.min(100, Number(goalProgress) || 0)),
+      });
+      onClose();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not save your profile.";
+      setError(/duplicate|unique/i.test(message) ? "That username is already taken — try another." : message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title="Edit profile" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <div>
+          <label className="label">Name</label>
+          <input className="field mt-1.5" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
+        </div>
+        <div>
+          <label className="label">Username</label>
+          <div className="mt-1.5 flex items-center gap-1.5 rounded-xl border px-3 py-2" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+            <span className="mono text-[12px]" style={{ color: "var(--muted-2)" }}>/u/</span>
+            <input
+              className="mono w-full bg-transparent text-[13px] outline-none"
+              value={username}
+              onChange={(e) => setUsername(safeUsername(e.target.value))}
+              maxLength={20}
+            />
+          </div>
+        </div>
+        <div>
+          <label className="label">Bio</label>
+          <textarea className="field mt-1.5" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} maxLength={200} placeholder="What you are learning, in a line or two." />
+        </div>
+        <div>
+          <label className="label">Location</label>
+          <input className="field mt-1.5" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={40} placeholder="City, Country" />
+        </div>
+        <div className="flex gap-2">
+          <div className="flex-1">
+            <label className="label">Current goal</label>
+            <input className="field mt-1.5" value={goalTitle} onChange={(e) => setGoalTitle(e.target.value)} maxLength={30} placeholder="e.g. JLPT N4" />
+          </div>
+          <div className="w-[92px]">
+            <label className="label">Progress %</label>
+            <input className="field mt-1.5" type="number" min={0} max={100} value={goalProgress} onChange={(e) => setGoalProgress(Number(e.target.value))} />
+          </div>
+        </div>
+        <ErrorLine message={error} />
+        <button type="submit" disabled={busy} className="btn fill w-full">
+          {busy ? <Loader2 size={16} className="animate-spin" /> : null}
+          Save profile
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
+export const ACCENT_NAMES = Object.keys(ACCENTS);
+export function SectionMenuSheet({
+  section,
+  onRename,
+  onDelete,
+  onClose,
+}: {
+  section: Section;
+  onRename: (title: string) => Promise<void>;
+  onDelete: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState(section.title);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  return (
+    <Sheet title={section.title} onClose={onClose}>
+      <label className="label">Section title</label>
+      <input className="field mt-1.5" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={30} />
+      <ErrorLine message={error} />
+      <button
+        type="button"
+        className="btn mt-3 w-full"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError("");
+          try {
+            await onRename(title.trim() || section.title);
+            onClose();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Could not rename the section.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        Save title
+      </button>
+      <button
+        type="button"
+        className="btn mt-2 w-full"
+        style={{ color: "#a32d2d", borderColor: "#f0d3d3" }}
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await onDelete();
+            onClose();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Could not delete the section.");
+            setBusy(false);
+          }
+        }}
+      >
+        Delete section and its cards
+      </button>
+    </Sheet>
+  );
+}

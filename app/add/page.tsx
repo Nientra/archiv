@@ -1,25 +1,47 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import type { Folder } from "@/lib/types";
-import { getFolders } from "@/lib/store";
-import AddProofForm from "@/components/AddProofForm";
+import { Loader2 } from "lucide-react";
+import { TopBar, ThemeToggle } from "@/components/Chrome";
+import { AddProofForm } from "@/components/AddProofForm";
+import { useBundle, useSession } from "@/lib/useArchiv";
+import { backendName } from "@/lib/store";
 
 export default function AddPage() {
-  const [folders, setFolders] = useState<Folder[]>([]);
+  const session = useSession();
+  const { bundle, loading, refresh } = useBundle(null, session.userId, session.ready && Boolean(session.userId));
 
-  useEffect(() => {
-    getFolders().then(setFolders);
-  }, []);
+  if (backendName() === "supabase" && session.ready && !session.userId) {
+    return (
+      <>
+        <TopBar right={<ThemeToggle />} />
+        <div className="mx-4 mt-8 text-center">
+          <p className="serif text-xl font-semibold">Sign in to add a proof</p>
+          <Link href="/signin" className="btn fill mt-4">
+            Sign in
+          </Link>
+        </div>
+      </>
+    );
+  }
 
   return (
-    <div className="space-y-4 pt-5">
-      <AddProofForm folders={folders} />
-      <Link href="/days" className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--accent)] hover:underline">
-        View My days <ArrowRight size={15} />
-      </Link>
-    </div>
+    <>
+      <TopBar right={<ThemeToggle />} />
+      <div className="flex items-end justify-between px-4 pt-4">
+        <h1 className="serif text-[26px] font-semibold leading-tight">Add a proof</h1>
+        <span className="mono text-[10px]" style={{ color: "var(--muted)" }}>
+          {new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
+        </span>
+      </div>
+
+      {loading && !bundle ? (
+        <div className="flex justify-center py-16">
+          <Loader2 className="animate-spin" size={20} style={{ color: "var(--muted)" }} />
+        </div>
+      ) : session.userId ? (
+        <AddProofForm userId={session.userId} folders={bundle?.folders ?? []} onFoldersChanged={refresh} />
+      ) : null}
+    </>
   );
 }

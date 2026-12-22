@@ -1,362 +1,430 @@
-// ============================================================================
-// Archiv — Supabase client + data layer
-// ============================================================================
-// Types are canonical in lib/types.ts and imported here; DB rows are mapped
-// from snake_case to camelCase below.
-//
-// Modes:
-//   * Supabase configured (NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_ANON_KEY
-//     set) -> every function below talks to Supabase.
-//   * Not configured -> every function is still safe to call: reads return
-//     null/empty and writes throw Error('Supabase not configured'). The
-//     front-end falls back to its localStorage demo store in that case
-//     (see lib/store.ts, which delegates here when configured).
-//
-// No streak, no XP, no levels, no flames, no badges-as-game anywhere.
-// ============================================================================
+"use client";
 
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Folder, Profile, Proof, ProofLink, Section, SectionCard } from './types';
+// Supabase backend. Same function names as ./demo.ts, so the UI does not care
+// which one is live. Row Level Security does the real enforcement; the queries
+// here also filter, so a mistake in a component cannot widen what is shown.
 
-export type { Folder, Profile, Proof, ProofLink, Section, SectionCard } from './types';
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { joinedLabel, safeUsername } from "./format";
+import type {
+  Folder,
+  Profile,
+  ProfileBundle,
+  Proof,
+  Section,
+  SectionCard,
+  Verification,
+  Visibility,
+} from "./types";
+import { ACCENTS, SELF_VERIFICATION } from "./types";
+import type { ProofInput } from "./demo";
 
-// ---------------------------------------------------------------------------
-// Client
-// ---------------------------------------------------------------------------
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 export const supabase: SupabaseClient | null =
-  supabaseUrl && supabaseAnonKey
-    ? createClient(supabaseUrl, supabaseAnonKey)
-    : null;
+  url && anonKey ? createClient(url, anonKey, { auth: { persistSession: true } }) : null;
 
 export function isSupabaseConfigured(): boolean {
   return supabase !== null;
 }
 
-function requireClient(): SupabaseClient {
-  if (!supabase) throw new Error('Supabase not configured');
+function client(): SupabaseClient {
+  if (!supabase) throw new Error("Supabase is not configured.");
   return supabase;
 }
 
-// ---------------------------------------------------------------------------
-// Row mappers (DB snake_case -> app camelCase)
-// ---------------------------------------------------------------------------
+const BUCKET = "proof-photos";
 
-function mapProfile(row: Record<string, unknown>): Profile {
-  return {
-    id: row.id as string,
-    username: row.username as string,
-    name: (row.name as string | null) ?? '',
-    bio: (row.bio as string | null) ?? '',
-    location: (row.location as string | null) ?? '',
-    avatarUrl: (row.avatar_url as string | null) ?? null,
-    goalTitle: (row.goal_title as string | null) ?? '',
-    goalProgress: (row.goal_progress as number | null) ?? 0,
-    joinedLabel: (row.joined_label as string | null) ?? '',
-  };
-}
+// ------------------------------------------------------------------- auth
 
-function mapFolder(row: Record<string, unknown>): Folder {
-  return {
-    id: row.id as string,
-    name: row.name as string,
-    color: (row.color as string) ?? '#e07840',
-    order: (row.order as number) ?? 0,
-  };
-}
-
-function mapSection(row: Record<string, unknown>): Section {
-  return {
-    id: row.id as string,
-    title: row.title as string,
-    order: (row.order as number) ?? 0,
-  };
-}
-
-function mapSectionCard(row: Record<string, unknown>): SectionCard {
-  return {
-    id: row.id as string,
-    sectionId: row.section_id as string,
-    title: row.title as string,
-    description: (row.description as string) ?? '',
-    linkLabel: (row.link_label as string) ?? '',
-    linkUrl: (row.link_url as string) ?? '',
-    dateLabel: (row.date_label as string) ?? '',
-    order: (row.order as number) ?? 0,
-  };
-}
-
-function mapProof(row: Record<string, unknown>): Proof {
-  return {
-    id: row.id as string,
-    folderId: (row.folder_id as string | null) ?? '',
-    title: row.title as string,
-    description: (row.description as string) ?? '',
-    photoUrl: (row.photo_url as string | null) ?? null,
-    links: Array.isArray(row.links) ? (row.links as ProofLink[]) : [],
-    date: row.date as string,
-    pinned: Boolean(row.pinned),
-    createdAt: row.created_at as string,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Owner resolution
-// ---------------------------------------------------------------------------
-// For the demo/seed path the owner is the seeded Subash profile. In a
-// multi-user deployment, replace this with the signed-in user's id
-// (supabase.auth.getUser()) — the RLS policies already enforce that a user
-// can only write rows where owner_id = auth.uid().
-
-const SEEDED_OWNER_USERNAME = 'subash';
-
-/** Resolves a username to its profile id, or null when not found / unconfigured. */
-export async function getProfileIdByUsername(username: string): Promise<string | null> {
+export async function getUserId(): Promise<string | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id')
-    .eq('username', username)
-    .maybeSingle();
-  if (error || !data) return null;
-  return (data as { id: string }).id;
+  const { data } = await supabase.auth.getUser();
+  return data.user?.id ?? null;
 }
 
-async function getOwnerId(): Promise<string | null> {
-  return getProfileIdByUsername(SEEDED_OWNER_USERNAME);
+export async function getSessionInfo(): Promise<{
+  userId: string | null;
+  email: string | null;
+  confirmed: boolean;
+}> {
+  if (!supabase) return { userId: null, email: null, confirmed: false };
+  const { data } = await supabase.auth.getUser();
+  const user = data.user;
+  return {
+    userId: user?.id ?? null,
+    email: user?.email ?? null,
+    confirmed: Boolean(user?.email_confirmed_at || user?.confirmed_at),
+  };
 }
 
-// ---------------------------------------------------------------------------
-// Profile
-// ---------------------------------------------------------------------------
-
-/** Returns the owner's profile (the seeded Subash profile on the demo path). */
-export async function getProfile(): Promise<Profile | null> {
-  if (!supabase) return null;
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('username', SEEDED_OWNER_USERNAME)
-    .maybeSingle();
-  if (error || !data) return null;
-  return mapProfile(data as Record<string, unknown>);
-}
-
-// ---------------------------------------------------------------------------
-// Folders
-// ---------------------------------------------------------------------------
-
-export async function getFolders(): Promise<Folder[]> {
-  if (!supabase) return [];
-  const ownerId = await getOwnerId();
-  if (!ownerId) return [];
-  const { data, error } = await supabase
-    .from('folders')
-    .select('*')
-    .eq('owner_id', ownerId)
-    .order('order', { ascending: true });
-  if (error || !data) return [];
-  return (data as Record<string, unknown>[]).map(mapFolder);
-}
-
-export async function addFolder(name: string, color?: string): Promise<Folder> {
-  const client = requireClient();
-  const ownerId = await getOwnerId();
-  if (!ownerId) throw new Error('Owner profile not found');
-  const folders = await getFolders();
-  const { data, error } = await client
-    .from('folders')
-    .insert({
-      owner_id: ownerId,
-      name,
-      color: color ?? '#e07840',
-      order: folders.length,
-    })
-    .select()
-    .single();
-  if (error || !data) throw new Error(error?.message ?? 'Failed to add folder');
-  return mapFolder(data as Record<string, unknown>);
-}
-
-export async function renameFolder(id: string, name: string): Promise<Folder> {
-  const client = requireClient();
-  const { data, error } = await client
-    .from('folders')
-    .update({ name })
-    .eq('id', id)
-    .select()
-    .single();
-  if (error || !data) throw new Error(error?.message ?? 'Failed to rename folder');
-  return mapFolder(data as Record<string, unknown>);
-}
-
-export async function deleteFolder(id: string): Promise<void> {
-  const client = requireClient();
-  const { error } = await client.from('folders').delete().eq('id', id);
+export async function signInWithEmail(email: string): Promise<void> {
+  const { error } = await client().auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+  });
   if (error) throw new Error(error.message);
 }
 
-// ---------------------------------------------------------------------------
-// Sections + section cards
-// ---------------------------------------------------------------------------
-
-export async function getSections(): Promise<Section[]> {
-  if (!supabase) return [];
-  const ownerId = await getOwnerId();
-  if (!ownerId) return [];
-  const { data, error } = await supabase
-    .from('sections')
-    .select('*')
-    .eq('owner_id', ownerId)
-    .order('order', { ascending: true });
-  if (error || !data) return [];
-  return (data as Record<string, unknown>[]).map(mapSection);
+export async function signOut(): Promise<void> {
+  if (!supabase) return;
+  await supabase.auth.signOut();
 }
 
-export async function getSectionCards(sectionId: string): Promise<SectionCard[]> {
-  if (!supabase) return [];
-  const { data, error } = await supabase
-    .from('section_cards')
-    .select('*')
-    .eq('section_id', sectionId)
-    .order('order', { ascending: true });
-  if (error || !data) return [];
-  return (data as Record<string, unknown>[]).map(mapSectionCard);
+export function onAuthChange(cb: (userId: string | null) => void): () => void {
+  if (!supabase) return () => {};
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    cb(session?.user.id ?? null);
+  });
+  return () => data.subscription.unsubscribe();
 }
 
-export async function addSectionCard(
+// ------------------------------------------------------------------ mappers
+
+type Row = Record<string, unknown>;
+
+function str(v: unknown): string {
+  return typeof v === "string" ? v : "";
+}
+
+function mapProfile(row: Row): Profile {
+  return {
+    id: str(row.id),
+    username: str(row.username),
+    name: str(row.name),
+    bio: str(row.bio),
+    location: str(row.location),
+    avatarUrl: (row.avatar_url as string | null) ?? null,
+    goalTitle: str(row.goal_title),
+    goalProgress: typeof row.goal_progress === "number" ? row.goal_progress : 0,
+    joinedLabel: row.created_at ? joinedLabel(str(row.created_at)) : "",
+  };
+}
+
+function mapFolder(row: Row): Folder {
+  return {
+    id: str(row.id),
+    name: str(row.name),
+    color: str(row.color) || "#e07a3f",
+    order: typeof row.order === "number" ? row.order : 0,
+  };
+}
+
+function mapSection(row: Row): Section {
+  return {
+    id: str(row.id),
+    title: str(row.title),
+    order: typeof row.order === "number" ? row.order : 0,
+    accent: str(row.accent) || "sage",
+  };
+}
+
+function mapVerification(raw: unknown): Verification {
+  if (!raw || typeof raw !== "object") return SELF_VERIFICATION;
+  const v = raw as Record<string, unknown>;
+  const status = v.status === "verified" ? "verified" : "self";
+  return {
+    status,
+    provider: v.provider as Verification["provider"],
+    label: typeof v.label === "string" ? v.label : undefined,
+    sourceUrl: typeof v.sourceUrl === "string" ? v.sourceUrl : undefined,
+    fact: typeof v.fact === "string" ? v.fact : undefined,
+    checkedAt: typeof v.checkedAt === "string" ? v.checkedAt : undefined,
+  };
+}
+
+function mapCard(row: Row): SectionCard {
+  return {
+    id: str(row.id),
+    sectionId: str(row.section_id),
+    title: str(row.title),
+    description: str(row.description),
+    linkLabel: str(row.link_label),
+    linkUrl: str(row.link_url),
+    dateLabel: str(row.date_label),
+    order: typeof row.order === "number" ? row.order : 0,
+    verification: mapVerification(row.verification),
+  };
+}
+
+function mapProof(row: Row): Proof {
+  return {
+    id: str(row.id),
+    folderId: (row.folder_id as string | null) ?? null,
+    title: str(row.title),
+    description: str(row.description),
+    photoUrl: (row.photo_url as string | null) ?? null,
+    links: Array.isArray(row.links) ? (row.links as Proof["links"]) : [],
+    date: str(row.date),
+    pinned: Boolean(row.pinned),
+    visibility: (row.visibility as Visibility) === "public" ? "public" : "private",
+    verification: mapVerification(row.verification),
+    createdAt: str(row.created_at),
+  };
+}
+
+// ------------------------------------------------------------------ reads
+
+async function bundleFor(profileRow: Row, viewerId: string | null): Promise<ProfileBundle> {
+  const db = client();
+  const profile = mapProfile(profileRow);
+  const ownerId = profile.id;
+  const isOwner = viewerId === ownerId;
+
+  const [foldersRes, sectionsRes] = await Promise.all([
+    db.from("folders").select("*").eq("owner_id", ownerId).order("order", { ascending: true }),
+    db.from("sections").select("*").eq("owner_id", ownerId).order("order", { ascending: true }),
+  ]);
+  if (foldersRes.error) throw new Error(foldersRes.error.message);
+  if (sectionsRes.error) throw new Error(sectionsRes.error.message);
+
+  const sections = (sectionsRes.data ?? []).map((r) => mapSection(r as Row));
+  const sectionIds = sections.map((s) => s.id);
+
+  const [cardsRes, proofsRes] = await Promise.all([
+    sectionIds.length
+      ? db.from("section_cards").select("*").in("section_id", sectionIds).order("order", { ascending: true })
+      : Promise.resolve({ data: [], error: null }),
+    (isOwner
+      ? db.from("proofs").select("*").eq("owner_id", ownerId)
+      : db.from("proofs").select("*").eq("owner_id", ownerId).eq("visibility", "public")
+    )
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: false }),
+  ]);
+  if (cardsRes.error) throw new Error(cardsRes.error.message);
+  if (proofsRes.error) throw new Error(proofsRes.error.message);
+
+  return {
+    profile,
+    folders: (foldersRes.data ?? []).map((r) => mapFolder(r as Row)),
+    sections,
+    cards: (cardsRes.data ?? []).map((r) => mapCard(r as Row)),
+    proofs: (proofsRes.data ?? []).map((r) => mapProof(r as Row)),
+  };
+}
+
+export async function loadBundle(
+  username: string,
+  viewerId: string | null,
+): Promise<ProfileBundle | null> {
+  const { data, error } = await client()
+    .from("public_profiles")
+    .select("*")
+    .eq("username", username.toLowerCase())
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  return bundleFor(data as Row, viewerId);
+}
+
+export async function loadBundleByUser(userId: string): Promise<ProfileBundle | null> {
+  const { data, error } = await client().from("public_profiles").select("*").eq("id", userId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  return bundleFor(data as Row, userId);
+}
+
+// ---------------------------------------------------------------- profile
+
+/** Creates the profile row on first sign-in. Username is derived, then made unique. */
+export async function ensureProfile(userId: string, email: string | null): Promise<void> {
+  const db = client();
+  const { data } = await db.from("profiles").select("id").eq("id", userId).maybeSingle();
+  if (data) return;
+
+  const base = safeUsername((email ?? "").split("@")[0] || "user") || "user";
+  const fallbackName = base.charAt(0).toUpperCase() + base.slice(1);
+
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const username =
+      attempt === 0 ? base : `${base.slice(0, 16)}${Math.random().toString(36).slice(2, 6)}`;
+    const { error } = await db.from("profiles").insert({
+      id: userId,
+      username,
+      name: fallbackName,
+      bio: "",
+      location: "",
+      goal_title: "",
+      goal_progress: 0,
+    });
+    if (!error) return;
+    if (!/duplicate|unique/i.test(error.message)) throw new Error(error.message);
+  }
+  throw new Error("Could not create a profile with a free username. Try again.");
+}
+
+export async function updateProfile(userId: string, patch: Partial<Profile>): Promise<void> {
+  const dbPatch: Row = {};
+  if (patch.username !== undefined) dbPatch.username = safeUsername(patch.username);
+  if (patch.name !== undefined) dbPatch.name = patch.name;
+  if (patch.bio !== undefined) dbPatch.bio = patch.bio;
+  if (patch.location !== undefined) dbPatch.location = patch.location;
+  if (patch.goalTitle !== undefined) dbPatch.goal_title = patch.goalTitle;
+  if (patch.goalProgress !== undefined) {
+    dbPatch.goal_progress = Math.max(0, Math.min(100, Math.round(patch.goalProgress)));
+  }
+  if (patch.avatarUrl !== undefined) dbPatch.avatar_url = patch.avatarUrl;
+  const { error } = await client().from("profiles").update(dbPatch).eq("id", userId);
+  if (error) throw new Error(error.message);
+}
+
+// ---------------------------------------------------------------- folders
+
+export async function addFolder(userId: string, name: string, color?: string): Promise<Folder> {
+  const db = client();
+  const { count } = await db
+    .from("folders")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", userId);
+  const { data, error } = await db
+    .from("folders")
+    .insert({ owner_id: userId, name: name.trim(), color: color ?? "#e07a3f", order: count ?? 0 })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return mapFolder(data as Row);
+}
+
+export async function updateFolder(id: string, patch: Partial<Folder>): Promise<void> {
+  const dbPatch: Row = {};
+  if (patch.name !== undefined) dbPatch.name = patch.name;
+  if (patch.color !== undefined) dbPatch.color = patch.color;
+  if (patch.order !== undefined) dbPatch.order = patch.order;
+  const { error } = await client().from("folders").update(dbPatch).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteFolder(id: string): Promise<void> {
+  const { error } = await client().from("folders").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+// --------------------------------------------------------------- sections
+
+export async function addSection(userId: string, title: string): Promise<Section> {
+  const db = client();
+  const { count } = await db
+    .from("sections")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", userId);
+  const palette = Object.keys(ACCENTS);
+  const accent = palette[(count ?? 0) % palette.length];
+  const { data, error } = await db
+    .from("sections")
+    .insert({ owner_id: userId, title: title.trim(), order: count ?? 0, accent })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return mapSection(data as Row);
+}
+
+export async function updateSection(id: string, patch: Partial<Section>): Promise<void> {
+  const dbPatch: Row = {};
+  if (patch.title !== undefined) dbPatch.title = patch.title;
+  if (patch.order !== undefined) dbPatch.order = patch.order;
+  if (patch.accent !== undefined) dbPatch.accent = patch.accent;
+  const { error } = await client().from("sections").update(dbPatch).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteSection(id: string): Promise<void> {
+  const { error } = await client().from("sections").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+// ------------------------------------------------------------------ cards
+
+export async function addCard(
   sectionId: string,
-  card: Omit<SectionCard, 'id' | 'sectionId' | 'createdAt' | 'order'> & {
-    order?: number;
-  },
+  input: Omit<SectionCard, "id" | "sectionId" | "order">,
 ): Promise<SectionCard> {
-  const client = requireClient();
-  const existing = await getSectionCards(sectionId);
-  const { data, error } = await client
-    .from('section_cards')
+  const db = client();
+  const { count } = await db
+    .from("section_cards")
+    .select("id", { count: "exact", head: true })
+    .eq("section_id", sectionId);
+  const { data, error } = await db
+    .from("section_cards")
     .insert({
       section_id: sectionId,
-      title: card.title,
-      description: card.description ?? '',
-      link_label: card.linkLabel ?? '',
-      link_url: card.linkUrl ?? '',
-      date_label: card.dateLabel ?? '',
-      order: card.order ?? existing.length,
+      title: input.title,
+      description: input.description ?? "",
+      link_label: input.linkLabel ?? "",
+      link_url: input.linkUrl ?? "",
+      date_label: input.dateLabel ?? "",
+      order: count ?? 0,
+      verification: input.verification ?? SELF_VERIFICATION,
     })
     .select()
     .single();
-  if (error || !data) throw new Error(error?.message ?? 'Failed to add card');
-  return mapSectionCard(data as Record<string, unknown>);
+  if (error) throw new Error(error.message);
+  return mapCard(data as Row);
 }
 
-export async function updateSectionCard(
-  id: string,
-  patch: Partial<Pick<SectionCard, 'title' | 'description' | 'linkLabel' | 'linkUrl' | 'dateLabel' | 'order'>>,
-): Promise<SectionCard> {
-  const client = requireClient();
-  const dbPatch: Record<string, unknown> = {};
+export async function updateCard(id: string, patch: Partial<SectionCard>): Promise<void> {
+  const dbPatch: Row = {};
   if (patch.title !== undefined) dbPatch.title = patch.title;
   if (patch.description !== undefined) dbPatch.description = patch.description;
   if (patch.linkLabel !== undefined) dbPatch.link_label = patch.linkLabel;
   if (patch.linkUrl !== undefined) dbPatch.link_url = patch.linkUrl;
   if (patch.dateLabel !== undefined) dbPatch.date_label = patch.dateLabel;
   if (patch.order !== undefined) dbPatch.order = patch.order;
-  const { data, error } = await client
-    .from('section_cards')
-    .update(dbPatch)
-    .eq('id', id)
-    .select()
-    .single();
-  if (error || !data) throw new Error(error?.message ?? 'Failed to update card');
-  return mapSectionCard(data as Record<string, unknown>);
-}
-
-export async function deleteSectionCard(id: string): Promise<void> {
-  const client = requireClient();
-  const { error } = await client.from('section_cards').delete().eq('id', id);
+  if (patch.verification !== undefined) dbPatch.verification = patch.verification;
+  const { error } = await client().from("section_cards").update(dbPatch).eq("id", id);
   if (error) throw new Error(error.message);
 }
 
-/** Moves a card to another section (or reorders it within its section). */
-export async function moveSectionCard(
-  id: string,
-  toSectionId: string,
-  toOrder: number,
-): Promise<SectionCard> {
-  const client = requireClient();
-  const { data, error } = await client
-    .from('section_cards')
-    .update({ section_id: toSectionId, order: toOrder })
-    .eq('id', id)
-    .select()
-    .single();
-  if (error || !data) throw new Error(error?.message ?? 'Failed to move card');
-  return mapSectionCard(data as Record<string, unknown>);
+export async function deleteCard(id: string): Promise<void> {
+  const { error } = await client().from("section_cards").delete().eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
-// ---------------------------------------------------------------------------
-// Proofs
-// ---------------------------------------------------------------------------
-
-export interface ProofInput {
-  title: string;
-  description?: string;
-  photoUrl?: string | null;
-  links?: ProofLink[];
-  date: string; // YYYY-MM-DD
-  folderId?: string | null;
-  pinned?: boolean;
+export async function moveCard(id: string, direction: "up" | "down"): Promise<void> {
+  const db = client();
+  const { data: card, error } = await db.from("section_cards").select("*").eq("id", id).single();
+  if (error || !card) throw new Error(error?.message ?? "Card not found");
+  const mapped = mapCard(card as Row);
+  const { data: siblings, error: siblingsError } = await db
+    .from("section_cards")
+    .select("*")
+    .eq("section_id", mapped.sectionId)
+    .order("order", { ascending: true });
+  if (siblingsError) throw new Error(siblingsError.message);
+  const list = (siblings ?? []).map((r) => mapCard(r as Row));
+  const index = list.findIndex((c) => c.id === id);
+  const other = list[direction === "up" ? index - 1 : index + 1];
+  if (!other) return;
+  await updateCard(card.id as string, { order: other.order });
+  await updateCard(other.id, { order: mapped.order });
 }
 
-export async function getProofs(folderId?: string): Promise<Proof[]> {
-  if (!supabase) return [];
-  const ownerId = await getOwnerId();
-  if (!ownerId) return [];
-  let query = supabase
-    .from('proofs')
-    .select('*')
-    .eq('owner_id', ownerId)
-    .order('date', { ascending: false })
-    .order('created_at', { ascending: false });
-  if (folderId !== undefined) {
-    query = query.eq('folder_id', folderId);
-  }
-  const { data, error } = await query;
-  if (error || !data) return [];
-  return (data as Record<string, unknown>[]).map(mapProof);
-}
+// ----------------------------------------------------------------- proofs
 
-export async function addProof(input: ProofInput): Promise<Proof> {
-  const client = requireClient();
-  const ownerId = await getOwnerId();
-  if (!ownerId) throw new Error('Owner profile not found');
-  const { data, error } = await client
-    .from('proofs')
+export async function addProof(userId: string, input: ProofInput): Promise<Proof> {
+  const { data, error } = await client()
+    .from("proofs")
     .insert({
-      owner_id: ownerId,
-      folder_id: input.folderId ?? null,
-      title: input.title,
-      description: input.description ?? '',
+      owner_id: userId,
+      folder_id: input.folderId,
+      title: input.title.trim(),
+      description: input.description?.trim() ?? "",
       photo_url: input.photoUrl ?? null,
       links: input.links ?? [],
       date: input.date,
       pinned: input.pinned ?? false,
+      visibility: input.visibility ?? "private",
+      verification: input.verification ?? SELF_VERIFICATION,
     })
     .select()
     .single();
-  if (error || !data) throw new Error(error?.message ?? 'Failed to add proof');
-  return mapProof(data as Record<string, unknown>);
+  if (error) throw new Error(error.message);
+  return mapProof(data as Row);
 }
 
-export async function updateProof(
-  id: string,
-  patch: Partial<ProofInput>,
-): Promise<Proof> {
-  const client = requireClient();
-  const dbPatch: Record<string, unknown> = {};
+export async function updateProof(id: string, patch: Partial<Proof>): Promise<void> {
+  const dbPatch: Row = {};
   if (patch.title !== undefined) dbPatch.title = patch.title;
   if (patch.description !== undefined) dbPatch.description = patch.description;
   if (patch.photoUrl !== undefined) dbPatch.photo_url = patch.photoUrl;
@@ -364,116 +432,105 @@ export async function updateProof(
   if (patch.date !== undefined) dbPatch.date = patch.date;
   if (patch.folderId !== undefined) dbPatch.folder_id = patch.folderId;
   if (patch.pinned !== undefined) dbPatch.pinned = patch.pinned;
-  const { data, error } = await client
-    .from('proofs')
-    .update(dbPatch)
-    .eq('id', id)
-    .select()
-    .single();
-  if (error || !data) throw new Error(error?.message ?? 'Failed to update proof');
-  return mapProof(data as Record<string, unknown>);
+  if (patch.visibility !== undefined) dbPatch.visibility = patch.visibility;
+  if (patch.verification !== undefined) dbPatch.verification = patch.verification;
+  const { error } = await client().from("proofs").update(dbPatch).eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 export async function deleteProof(id: string): Promise<void> {
-  const client = requireClient();
-  const { error } = await client.from('proofs').delete().eq('id', id);
+  const { error } = await client().from("proofs").delete().eq("id", id);
   if (error) throw new Error(error.message);
 }
 
-export async function togglePin(id: string): Promise<Proof> {
-  const client = requireClient();
-  const { data: current, error: readError } = await client
-    .from('proofs')
-    .select('pinned')
-    .eq('id', id)
-    .single();
-  if (readError || !current) throw new Error(readError?.message ?? 'Proof not found');
-  const { data, error } = await client
-    .from('proofs')
-    .update({ pinned: !(current as { pinned: boolean }).pinned })
-    .eq('id', id)
-    .select()
-    .single();
-  if (error || !data) throw new Error(error?.message ?? 'Failed to toggle pin');
-  return mapProof(data as Record<string, unknown>);
+export async function togglePin(id: string): Promise<void> {
+  const db = client();
+  const { data, error } = await db.from("proofs").select("pinned").eq("id", id).single();
+  if (error || !data) throw new Error(error?.message ?? "Proof not found");
+  const { error: updateError } = await db
+    .from("proofs")
+    .update({ pinned: !(data as { pinned: boolean }).pinned })
+    .eq("id", id);
+  if (updateError) throw new Error(updateError.message);
 }
 
-/** Distinct dates (YYYY-MM-DD) on which the owner posted a proof. */
-export async function getPostedDays(): Promise<string[]> {
-  const proofs = await getProofs();
-  return [...new Set(proofs.map((p) => p.date))].sort();
+/** Uploads to <uid>/<file> and returns the public URL. Throws with a usable message. */
+export async function uploadPhoto(userId: string, blob: Blob): Promise<string> {
+  const db = client();
+  const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const { error } = await db.storage.from(BUCKET).upload(path, blob, {
+    contentType: "image/jpeg",
+    upsert: false,
+  });
+  if (error) {
+    if (/bucket/i.test(error.message)) {
+      throw new Error(
+        "Photo storage is not set up yet: create the proof-photos bucket (see supabase/schema.sql).",
+      );
+    }
+    throw new Error(`Photo upload failed: ${error.message}`);
+  }
+  const { data } = db.storage.from(BUCKET).getPublicUrl(path);
+  return data.publicUrl;
 }
 
-// ---------------------------------------------------------------------------
-// Follows
-// ---------------------------------------------------------------------------
+export async function loadProofById(
+  id: string,
+  viewerId: string | null,
+): Promise<{ proof: Proof; folder: Folder | null; profile: Profile; isOwner: boolean } | null> {
+  const db = client();
+  const { data, error } = await db.from("proofs").select("*").eq("id", id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const ownerId = (data as Row).owner_id as string;
+  const bundle = await bundleFor(
+    (await db.from("public_profiles").select("*").eq("id", ownerId).maybeSingle()).data as Row,
+    viewerId,
+  );
+  const proof = bundle.proofs.find((p) => p.id === id);
+  if (!proof) return null; // private and not yours
+  return {
+    proof,
+    folder: bundle.folders.find((f) => f.id === proof.folderId) ?? null,
+    profile: bundle.profile,
+    isOwner: viewerId === ownerId,
+  };
+}
 
-/**
- * Whether the signed-in user follows the given profile. In the demo path
- * there is no signed-in viewer, so this always returns false unless
- * Supabase Auth is wired up (then pass the viewer's profile id).
- */
-export async function isFollowing(
-  followingId: string,
-  followerId?: string,
-): Promise<boolean> {
-  if (!supabase) return false;
-  const viewerId = followerId ?? (await getOwnerId());
+// ---------------------------------------------------------------- follows
+
+export async function isFollowing(viewerId: string | null, username: string): Promise<boolean> {
   if (!viewerId) return false;
-  const { data, error } = await supabase
-    .from('follows')
-    .select('follower_id')
-    .eq('follower_id', viewerId)
-    .eq('following_id', followingId)
+  const db = client();
+  const { data: target } = await db.from("profiles").select("id").eq("username", username).maybeSingle();
+  if (!target) return false;
+  const { data } = await db
+    .from("follows")
+    .select("follower_id")
+    .eq("follower_id", viewerId)
+    .eq("following_id", (target as { id: string }).id)
     .maybeSingle();
-  return !error && data !== null;
+  return Boolean(data);
 }
 
-export async function toggleFollow(
-  followingId: string,
-  followerId?: string,
-): Promise<boolean> {
-  const client = requireClient();
-  const viewerId = followerId ?? (await getOwnerId());
-  if (!viewerId) throw new Error('No signed-in user to follow from');
-  const currently = await isFollowing(followingId, viewerId);
-  if (currently) {
-    const { error } = await client
-      .from('follows')
+export async function toggleFollow(viewerId: string, username: string): Promise<boolean> {
+  const db = client();
+  const { data: target } = await db.from("profiles").select("id").eq("username", username).maybeSingle();
+  if (!target) throw new Error("That profile does not exist.");
+  const followingId = (target as { id: string }).id;
+  const already = await isFollowing(viewerId, username);
+  if (already) {
+    const { error } = await db
+      .from("follows")
       .delete()
-      .eq('follower_id', viewerId)
-      .eq('following_id', followingId);
+      .eq("follower_id", viewerId)
+      .eq("following_id", followingId);
     if (error) throw new Error(error.message);
     return false;
   }
-  const { error } = await client
-    .from('follows')
+  const { error } = await db
+    .from("follows")
     .insert({ follower_id: viewerId, following_id: followingId });
   if (error) throw new Error(error.message);
   return true;
-}
-
-// ---------------------------------------------------------------------------
-// Photo upload
-// ---------------------------------------------------------------------------
-
-const PROOF_PHOTOS_BUCKET = 'proof-photos';
-
-/**
- * Uploads a proof photo to the 'proof-photos' storage bucket and returns
- * its public URL. Returns null when Supabase is not configured or the
- * upload fails.
- */
-export async function uploadProofPhoto(file: File): Promise<string | null> {
-  if (!supabase) return null;
-  const ext = file.name.split('.').pop() ?? 'jpg';
-  const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error } = await supabase.storage
-    .from(PROOF_PHOTOS_BUCKET)
-    .upload(path, file, { upsert: false });
-  if (error) return null;
-  const { data } = supabase.storage
-    .from(PROOF_PHOTOS_BUCKET)
-    .getPublicUrl(path);
-  return data.publicUrl;
 }

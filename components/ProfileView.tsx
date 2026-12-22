@@ -1,0 +1,392 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Check, Loader2, MapPin, Pencil, Plus, Share2, Sparkles, UserPlus } from "lucide-react";
+import { initials, plural } from "@/lib/format";
+import * as store from "@/lib/store";
+import type { Folder, ProfileBundle, Proof, Section } from "@/lib/types";
+import { AddChip } from "./Badge";
+import { FolderCard, SectionCardView } from "./Cards";
+import { ProofCard } from "./ProofCard";
+import { CardSheet, EditProfileSheet, FolderSheet, SectionMenuSheet, SectionSheet, ErrorLine } from "./Sheets";
+
+export function ProfileView({
+  bundle,
+  isOwner,
+  viewerId,
+  onChange,
+}: {
+  bundle: ProfileBundle;
+  isOwner: boolean;
+  viewerId: string | null;
+  onChange: () => Promise<void> | void;
+}) {
+  const { profile, folders, sections, cards, proofs } = bundle;
+  const [sheet, setSheet] = useState<
+    | { kind: "profile" }
+    | { kind: "folder"; folder?: Folder }
+    | { kind: "section" }
+    | { kind: "card"; section: Section }
+    | { kind: "menu"; section: Section }
+    | null
+  >(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [followBusy, setFollowBusy] = useState(false);
+  const [following, setFollowing] = useState<boolean | null>(null);
+  const [note, setNote] = useState("");
+
+  const verifiedCount = proofs.filter((p) => p.verification.status === "verified").length;
+  const pinned = proofs.filter((p) => p.pinned);
+  // The blue tick is earned: this profile carries at least one proof that a
+  // visitor can check against its source.
+  const tick = verifiedCount > 0;
+
+  useEffect(() => {
+    if (!viewerId || isOwner) return;
+    let alive = true;
+    store
+      .isFollowing(viewerId, profile.username)
+      .then((value) => alive && setFollowing(value))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [viewerId, isOwner, profile.username]);
+
+  const byFolder = useMemo(() => {
+    const map = new Map<string, { proofs: number; verified: number }>();
+    for (const folder of folders) map.set(folder.id, { proofs: 0, verified: 0 });
+    for (const proof of proofs) {
+      if (!proof.folderId) continue;
+      const entry = map.get(proof.folderId);
+      if (!entry) continue;
+      entry.proofs += 1;
+      if (proof.verification.status === "verified") entry.verified += 1;
+    }
+    return map;
+  }, [folders, proofs]);
+
+  const folderName = (id: string | null) => folders.find((f) => f.id === id)?.name;
+
+  async function run(key: string, fn: () => Promise<unknown>) {
+    setBusy(key);
+    setError("");
+    try {
+      await fn();
+      await onChange();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function share() {
+    const url = `${window.location.origin}/u/${profile.username}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setNote("Profile link copied");
+    } catch {
+      setNote(url);
+    }
+    setTimeout(() => setNote(""), 3200);
+  }
+
+  async function follow() {
+    if (!viewerId) return;
+    setFollowBusy(true);
+    try {
+      const next = await store.toggleFollow(viewerId, profile.username);
+      setFollowing(next);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not follow.");
+    } finally {
+      setFollowBusy(false);
+    }
+  }
+
+  const isFollowing = following ?? false;
+
+  function openProof(proof: Proof) {
+    window.location.href = `/p/${proof.id}`;
+  }
+
+  return (
+    <div className="space-y-5 pt-3">
+      {error && (
+        <div className="px-4">
+          <ErrorLine message={error} />
+        </div>
+      )}
+
+      {/* ---------------------------------------------------------- banner */}
+      <section className="banner rise mx-4 p-4">
+        <div className="flex items-start gap-3">
+          <span className="avatar-ring">
+            {profile.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={profile.avatarUrl} alt={profile.name} className="avatar" />
+            ) : (
+              <span className="avatar">{initials(profile.name)}</span>
+            )}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="serif flex items-center gap-1.5 text-[26px] font-semibold leading-[1.08]">
+              <span className="truncate">{profile.name || "Your name"}</span>
+              {tick && (
+                <svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-label="Has a verified proof" role="img" className="shrink-0">
+                  <path
+                    d="M10 .9l2.3 1.7 2.8-.2 1.1 2.6 2.4 1.5-.7 2.7.7 2.7-2.4 1.5-1.1 2.6-2.8-.2L10 19.1l-2.3-1.7-2.8.2-1.1-2.6-2.4-1.5.7-2.7-.7-2.7L3.8 5l1.1-2.6 2.8.2L10 .9Z"
+                    fill="#2f6fed"
+                  />
+                  <path d="M6.1 10.2 8.8 12.8 13.9 7.4" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </h1>
+            <p className="mono mt-1 text-[10.5px]" style={{ color: "var(--muted)" }}>
+              @{profile.username}
+            </p>
+            {profile.location && (
+              <p className="mt-1 flex items-center gap-1 text-[11.5px]" style={{ color: "var(--muted)" }}>
+                <MapPin size={11} /> {profile.location}
+              </p>
+            )}
+          </div>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => setSheet({ kind: "profile" })}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border"
+              style={{ borderColor: "var(--line-2)", color: "var(--muted)" }}
+              aria-label="Edit profile"
+            >
+              <Pencil size={13} />
+            </button>
+          )}
+        </div>
+
+        {profile.bio && (
+          <p className="mt-3 text-[12.5px] leading-[1.55]" style={{ color: "var(--text-soft)" }}>
+            {profile.bio}
+          </p>
+        )}
+
+        <div className="mt-4 flex items-start">
+          <div className="flex-1">
+            <div className="serif text-[23px] font-semibold leading-none">{folders.length}</div>
+            <div className="label mt-1.5">Skills</div>
+          </div>
+          <div className="flex-1 border-l pl-3" style={{ borderColor: "#eedcc6" }}>
+            <div className="serif text-[23px] font-semibold leading-none">{proofs.length}</div>
+            <div className="label mt-1.5">Proofs</div>
+            {verifiedCount > 0 && (
+              <div className="mt-0.5 text-[11px] font-semibold" style={{ color: "var(--sage-ink)" }}>
+                {verifiedCount} verified
+              </div>
+            )}
+          </div>
+          <div className="flex-1 border-l pl-3" style={{ borderColor: "#eedcc6" }}>
+            <div className="serif text-[23px] font-semibold leading-none">
+              {profile.goalTitle ? `${Math.round(profile.goalProgress)}%` : "—"}
+            </div>
+            <div className="label mt-1.5">Current goal</div>
+            {profile.goalTitle && <div className="mt-0.5 text-[11px]" style={{ color: "var(--muted)" }}>{profile.goalTitle}</div>}
+          </div>
+        </div>
+
+        {profile.goalTitle && (
+          <div className="mt-3">
+            <div className="progress">
+              <i style={{ width: `${Math.max(0, Math.min(100, profile.goalProgress))}%` }} />
+            </div>
+            <div className="mt-1.5 flex justify-between text-[10.5px]" style={{ color: "var(--muted)" }}>
+              <span>
+                {profile.goalTitle} · <b style={{ color: "var(--accent-deep)" }}>{Math.round(profile.goalProgress)}% there</b>
+              </span>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-4 flex gap-2">
+          {isOwner ? (
+            <button type="button" className="btn fill flex-1" onClick={() => setSheet({ kind: "profile" })}>
+              <Pencil size={14} /> Edit profile
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`btn flex-1 ${isFollowing ? "" : "fill"}`}
+              onClick={follow}
+              disabled={followBusy || !viewerId}
+              title={viewerId ? undefined : "Sign in to follow"}
+            >
+              {followBusy ? <Loader2 size={15} className="animate-spin" /> : isFollowing ? <Check size={15} /> : <UserPlus size={15} />}
+              {isFollowing ? "Following" : "Follow"}
+            </button>
+          )}
+          <button type="button" className="btn flex-1" onClick={share}>
+            <Share2 size={14} /> Share profile
+          </button>
+        </div>
+        {note && (
+          <p className="mono mt-2 truncate text-[10px]" style={{ color: "var(--muted-2)" }}>
+            {note}
+          </p>
+        )}
+      </section>
+
+      {/* --------------------------------------------------------- pinned */}
+      {pinned.length > 0 && (
+        <section>
+          <div className="row-head">
+            <h2>Pinned — best proofs</h2>
+            <span className="count">{pinned.length} pinned</span>
+          </div>
+          <div className="row">
+            {pinned.map((proof) => (
+              <ProofCard key={proof.id} proof={proof} folderName={folderName(proof.folderId)} onOpen={openProof} hidePinChip />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* --------------------------------------------------------- skills */}
+      <section>
+        <div className="row-head">
+          <h2>Skills</h2>
+          <span className="count">{plural(folders.length, "folder")}</span>
+        </div>
+        <div className="row">
+          {folders.map((folder) => (
+            <FolderCard
+              key={folder.id}
+              folder={folder}
+              proofs={byFolder.get(folder.id)?.proofs ?? 0}
+              verified={byFolder.get(folder.id)?.verified ?? 0}
+              href={`/folders/${folder.id}`}
+            />
+          ))}
+          {isOwner && (
+            <AddChip label="Add folder" height={124} onClick={() => setSheet({ kind: "folder" })} />
+          )}
+          {!isOwner && folders.length === 0 && (
+            <p className="self-center text-[11.5px]" style={{ color: "var(--muted)" }}>
+              No folders yet.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------- sections */}
+      {sections.map((section) => {
+        const sectionCards = cards.filter((c) => c.sectionId === section.id);
+        const verifiedCards = sectionCards.filter((c) => c.verification.status === "verified").length;
+        return (
+          <section key={section.id}>
+            <div className="row-head">
+              <h2 className="flex items-center gap-2">
+                {section.title}
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => setSheet({ kind: "menu", section })}
+                    className="rounded-full p-1"
+                    style={{ color: "var(--muted-2)" }}
+                    aria-label={`Edit ${section.title}`}
+                  >
+                    <Pencil size={12} />
+                  </button>
+                )}
+              </h2>
+              <span className="count">
+                {sectionCards.length}
+                {verifiedCards > 0 ? ` · ${verifiedCards} verified` : ""}
+              </span>
+            </div>
+            <div className="row">
+              {sectionCards.map((card) => (
+                <SectionCardView key={card.id} card={card} accent={section.accent} />
+              ))}
+              {isOwner && <AddChip label="Add card" height={136} onClick={() => setSheet({ kind: "card", section })} />}
+              {!isOwner && sectionCards.length === 0 && (
+                <p className="self-center text-[11.5px]" style={{ color: "var(--muted)" }}>
+                  Nothing here yet.
+                </p>
+              )}
+            </div>
+          </section>
+        );
+      })}
+
+      {isOwner && (
+        <div className="px-4 pt-1">
+          <button
+            type="button"
+            onClick={() => setSheet({ kind: "section" })}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed py-3 text-[12px] font-medium"
+            style={{ borderColor: "#dfc5a6", color: "var(--muted)" }}
+          >
+            <Plus size={14} style={{ color: "var(--accent)" }} />
+            {sections.length === 0 ? "Add your first section" : "Add section"}
+          </button>
+        </div>
+      )}
+
+      {/* --------------------------------------------------------- sheets */}
+      {sheet?.kind === "profile" && (
+        <EditProfileSheet
+          profile={profile}
+          onClose={() => setSheet(null)}
+          onSave={(patch) => run("profile", () => store.updateProfile(profile.id, patch))}
+        />
+      )}
+      {sheet?.kind === "folder" && (
+        <FolderSheet
+          folder={sheet.folder}
+          onClose={() => setSheet(null)}
+          onSave={(name, color) => run("folder", () => store.addFolder(profile.id, name, color))}
+        />
+      )}
+      {sheet?.kind === "section" && (
+        <SectionSheet onClose={() => setSheet(null)} onSave={(title) => run("section", () => store.addSection(profile.id, title))} />
+      )}
+      {sheet?.kind === "card" && (
+        <CardSheet
+          sectionTitle={sheet.section.title}
+          onClose={() => setSheet(null)}
+          onSave={(draft) => run("card", () => store.addCard(sheet.section.id, draft))}
+        />
+      )}
+      {sheet?.kind === "menu" && (
+        <SectionMenuSheet
+          section={sheet.section}
+          onClose={() => setSheet(null)}
+          onRename={(title) => run("rename", () => store.updateSection(sheet.section.id, { title }))}
+          onDelete={() => run("delete", () => store.deleteSection(sheet.section.id))}
+        />
+      )}
+    </div>
+  );
+
+}
+
+export function EmptyProfile({ isOwner }: { isOwner: boolean }) {
+  return (
+    <div className="mx-4 mt-6 rounded-2xl border p-5 text-center" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
+      <Sparkles size={20} style={{ color: "var(--accent)" }} className="mx-auto" />
+      <p className="serif mt-2 text-lg font-semibold">{isOwner ? "Start with one folder" : "Nothing here yet"}</p>
+      <p className="mt-1 text-[12px] leading-relaxed" style={{ color: "var(--muted)" }}>
+        {isOwner
+          ? "Name a folder for something you are learning, then add today's proof to it."
+          : "This profile has not published anything yet."}
+      </p>
+      {isOwner && (
+        <Link href="/add" className="btn fill mt-4 w-full">
+          <Plus size={15} /> Add a proof
+        </Link>
+      )}
+    </div>
+  );
+}

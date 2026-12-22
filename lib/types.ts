@@ -1,3 +1,22 @@
+// Archiv — canonical types.
+
+export type Visibility = "public" | "private";
+
+export type Provider = "github" | "leetcode" | "certificate";
+
+/** How a proof was established. `self` means only the owner attests it. */
+export interface Verification {
+  status: "verified" | "self";
+  provider?: Provider;
+  /** Human label of the source, e.g. "GitHub", "LeetCode", "NVIDIA". */
+  label?: string;
+  /** Opened when a visitor taps the badge. */
+  sourceUrl?: string;
+  /** The fetched fact, one short line, e.g. "12 commits · last 4f9c1ab". */
+  fact?: string;
+  checkedAt?: string;
+}
+
 export interface Profile {
   id: string;
   username: string;
@@ -21,6 +40,7 @@ export interface Section {
   id: string;
   title: string;
   order: number;
+  accent: string;
 }
 
 export interface SectionCard {
@@ -32,6 +52,7 @@ export interface SectionCard {
   linkUrl: string;
   dateLabel: string;
   order: number;
+  verification: Verification;
 }
 
 export interface ProofLink {
@@ -41,12 +62,33 @@ export interface ProofLink {
 
 export interface Proof {
   id: string;
-  folderId: string;
+  folderId: string | null;
   title: string;
   description: string;
   photoUrl: string | null;
   links: ProofLink[];
   date: string; // yyyy-mm-dd
   pinned: boolean;
+  visibility: Visibility;
+  verification: Verification;
   createdAt: string;
 }
+
+export interface ProfileBundle {
+  profile: Profile;
+  folders: Folder[];
+  sections: Section[];
+  cards: SectionCard[];
+  proofs: Proof[];
+}
+
+export const SELF_VERIFICATION: Verification = { status: "self" };
+
+export const ACCENTS: Record<string, string> = {
+  sage: "#5d9151",
+  gold: "#d99a35",
+  blue: "#5b7fb8",
+  plum: "#7a5fa8",
+  teal: "#3f9d8a",
+  rust: "#e07a3f",
+};
