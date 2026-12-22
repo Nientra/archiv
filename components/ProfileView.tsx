@@ -591,7 +591,7 @@ export function ProfileView({
                   title={viewerId ? undefined : "Sign in to follow"}
                 >
                   {followBusy ? <Loader2 size={15} className="animate-spin" /> : isFollowing ? <Check size={15} /> : <UserPlus size={15} />}
-                  {isFollowing ? "Following" : "Follow"}
+                  {isFollowing ? "Following" : viewerId ? "Follow" : "Sign in to follow"}
                 </button>
               )}
               <button type="button" className="btn flex-1" onClick={share}>

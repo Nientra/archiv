@@ -33,25 +33,9 @@
   --line: #4d382a;
 }
 
-/* The warm paper surface the profile and proof pages always render on. */
-.paper {
-  --bg: #fdf6ec;
-  --panel: #fffdf8;
-  --panel-2: #fdf1e0;
-  --text: #2c1a12;
-  --text-soft: #54382a;
-  --muted: #8a6a52;
-  --muted-2: #a8846a;
-  --line: #f0ddc4;
-  --line-2: #e6d0b4;
-  --accent: #e07a3f;
-  --accent-deep: #d96f2a;
-  --peach: #fdeede;
-  --sage: #5d9151;
-  --sage-bg: #eef4e8;
-  --sage-line: #cfdfc4;
-  --sage-ink: #4c7a3f;
-}
+/* The warm paper surface the profile and proof pages render on. The palette
+   itself lives on :root so a theme set on <html> reaches every surface,
+   including the top bar and the bottom bar, which sit outside the profile. */
 
 * {
   box-sizing: border-box;
@@ -239,6 +223,16 @@ body {
   opacity: 0.6;
   cursor: default;
 }
+/* A faded filled button left its label ghosted into a light gradient, which on
+   the ink theme meant white on light grey. A filled button that cannot be used
+   now goes flat and keeps a readable label instead of fading the whole thing. */
+.btn.fill:disabled {
+  opacity: 1;
+  background: color-mix(in srgb, var(--panel-2) 95%, var(--text) 5%);
+  border: 1px solid var(--line-2);
+  color: var(--text-soft);
+  box-shadow: none;
+}
 .btn.fill {
   border: none;
   color: #fffdf8;
@@ -329,7 +323,7 @@ body {
   padding: 10px 16px;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(240, 221, 196, 0.7);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 .brand {
   display: flex;
@@ -365,7 +359,7 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 6px 42px calc(6px + env(safe-area-inset-bottom));
-  border-top: 1px solid rgba(240, 221, 196, 0.8);
+  border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(10px);
 }
@@ -617,7 +611,7 @@ body {
   border-radius: 999px; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
   border: 1px solid var(--line-2); background: var(--panel-2);
-  font-family: Georgia, "Times New Roman", serif; font-size: 12px; font-weight: 600; color: #6f4f3a;
+  font-family: Georgia, "Times New Roman", serif; font-size: 12px; font-weight: 600; color: var(--text-soft);
   text-decoration: none;
 }
 .topbar-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -852,14 +846,16 @@ body {
   -webkit-backdrop-filter: blur(20px) saturate(1.12);
   border-color: color-mix(in srgb, var(--line) 70%, transparent);
 }
+/* Section headers sit straight on the page: no panel, no blur, no border.
+   Only the cards and tiles below them carry the frosted glass. */
 .profile-page[data-has-bg="true"] .row-head {
   margin: 0 16px 10px;
-  padding: 7px 12px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-  background: color-mix(in srgb, var(--panel) 50%, transparent);
-  backdrop-filter: blur(18px) saturate(1.1);
-  -webkit-backdrop-filter: blur(16px) saturate(1.12);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .profile-page[data-has-bg="true"] .chip.add,
 .profile-page[data-has-bg="true"] .day-pill,
@@ -880,17 +876,9 @@ body {
 .profile-page .banner { color: var(--text); }
 .profile-page .row-head h2 { color: var(--text); }
 
-/* The chrome follows the app's dark mode instead of staying cream. */
-.dark .topbar,
-.dark .tabbar {
-  background: color-mix(in srgb, #241a13 92%, transparent);
-  border-color: rgba(77, 56, 42, 0.9);
-  color: #f7ead9;
-}
-.dark .brand .word { color: #f7ead9; }
-.dark .tab { color: #bda48e; }
-.dark .tab.on { color: #f0a06a; }
-.dark .topbar-avatar { border-color: #5c4534; background: #33251a; color: #f7ead9; }
+/* The chrome follows the theme like everything else: the top bar and the
+   bottom bar take their surface, border and text from the same tokens, so a
+   slate, moss or ink profile no longer wears a warm bar around it. */
 
 /* Muted text must stay readable on a dark surface: the small meta lines on a
    proof card (handle · date) and every other muted label were too dim. */
