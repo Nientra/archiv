@@ -650,8 +650,8 @@ export function ProfileView({
         {!isOwner && proofs.length === 0 && (
           <section className="px-4">
             <div
-              className="rounded-2xl border border-dashed px-4 py-3 text-center"
-              style={{ borderColor: "#dfc5a6", background: "color-mix(in srgb, var(--panel) 88%, transparent)" }}
+              className="glass rounded-2xl border border-dashed px-4 py-3 text-center"
+              style={{ borderColor: "color-mix(in srgb, #dfc5a6 80%, transparent)" }}
             >
               <p className="text-[12px] font-semibold">No public proofs yet</p>
               <p className="mt-1 text-[11.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
