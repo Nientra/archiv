@@ -7,6 +7,7 @@ import * as store from "@/lib/store";
 import type { ReactionCounts } from "@/lib/types";
 import type { Proof } from "@/lib/types";
 import { VerificationBadge } from "./Badge";
+import ShareCardButton from "./ShareCardButton";
 
 // A post reads top to bottom the way a social post does: who posted it, the
 // photo, the actions, then what they said. The chrome stays Archiv's own.
@@ -130,6 +131,15 @@ export function ProofCard({
         <button type="button" aria-label="Comments" onClick={(e) => { e.stopPropagation(); onOpen?.(proof); }} className="flex items-center gap-1 text-[10px]" style={{ color: "var(--muted-2)" }}>
           <MessageCircle size={13} />
         </button>
+        <span
+          onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          }}
+          className="flex items-center"
+        >
+          <ShareCardButton kind="proof" proof={proof} folderName={folderName} username={author?.username} compact />
+        </span>
         <button type="button" aria-label={saved ? "Remove from saved" : "Save"} onClick={(e) => act("save", e)} className="ml-auto flex items-center gap-1">
           <Bookmark size={13} style={{ color: saved ? "var(--accent)" : "var(--muted-2)", fill: saved ? "var(--accent)" : "none" }} />
           {saves > 0 && <span style={{ color: "var(--muted-2)" }}>{saves}</span>}

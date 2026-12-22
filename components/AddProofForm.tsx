@@ -16,7 +16,7 @@ import {
 import { compressPhoto } from "@/lib/image";
 import { todayIso } from "@/lib/format";
 import * as store from "@/lib/store";
-import { verifyGithub, verifyLeetcode } from "@/lib/verify";
+import { verifyCertificate, verifyGithub, verifyLeetcode } from "@/lib/verify";
 import type { Folder, Verification } from "@/lib/types";
 import { VerificationBadge } from "./Badge";
 import { ErrorLine, FolderSheet } from "./Sheets";
@@ -45,8 +45,7 @@ export function AddProofForm({
 
   const [repo, setRepo] = useState("");
   const [leetcode, setLeetcode] = useState("");
-  const [certId, setCertId] = useState("");
-  const [certIssuer, setCertIssuer] = useState("");
+  const [certUrl, setCertUrl] = useState("");
 
   const [fetching, setFetching] = useState<SourceKey | null>(null);
   const [fetched, setFetched] = useState<Verification | null>(null);
@@ -99,6 +98,26 @@ export function AddProofForm({
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not fetch that LeetCode profile.");
+    } finally {
+      setFetching(null);
+    }
+  }
+
+  async function fetchCertificate() {
+    setFetching("certificate");
+    setError("");
+    try {
+      const fact = await verifyCertificate(certUrl);
+      setFetched({
+        status: "verified",
+        provider: "certificate",
+        label: fact.label,
+        sourceUrl: fact.sourceUrl,
+        fact: fact.fact,
+        checkedAt: new Date().toISOString(),
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not fetch that certificate link.");
     } finally {
       setFetching(null);
     }
@@ -192,15 +211,18 @@ export function AddProofForm({
 
           <div className="mt-4 flex items-center gap-2">
             <Award size={15} style={{ color: "var(--muted)" }} />
-            <span className="text-[12px] font-semibold">Certificate ID</span>
+            <span className="text-[12px] font-semibold">Certificate link</span>
+            {verification.provider === "certificate" && <Check size={13} style={{ color: "var(--sage-ink)" }} />}
           </div>
           <div className="mt-2 flex gap-2">
-            <input className="field flex-1" value={certId} onChange={(e) => setCertId(e.target.value)} placeholder="e.g. NVIDIA-INCEPTION-2026" />
-            <input className="field w-[110px]" value={certIssuer} onChange={(e) => setCertIssuer(e.target.value)} placeholder="Issuer" />
+            <input className="field flex-1" value={certUrl} onChange={(e) => setCertUrl(e.target.value)} placeholder="https://… certificate or credential page" inputMode="url" />
+            <button type="button" className="btn small" onClick={fetchCertificate} disabled={fetching !== null || !certUrl.trim()}>
+              {fetching === "certificate" ? <Loader2 size={13} className="animate-spin" /> : "Fetch"}
+            </button>
           </div>
           <p className="mt-2 text-[10.5px] leading-relaxed" style={{ color: "var(--muted-2)" }}>
-            A certificate ID is recorded but not checked automatically, so it stays Self-attested until an issuer
-            integration exists. Nothing here is shown as verified unless it was fetched.
+            A certificate link is checked that the page loads — it proves the link is live, not who issued it or
+            who earned it. Nothing here is shown as verified unless it was fetched.
           </p>
         </div>
       </section>

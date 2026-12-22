@@ -574,6 +574,22 @@ export async function setReaction(
   }
 }
 
+/** This viewer's own like/save state on one proof, from the server. */
+export async function getMyReactions(proofId: string): Promise<{ liked: boolean; saved: boolean }> {
+  const db = client();
+  const { data: userData } = await db.auth.getUser();
+  const userId = userData.user?.id;
+  if (!userId) return { liked: false, saved: false };
+  const { data, error } = await db
+    .from("proof_reactions")
+    .select("kind")
+    .eq("proof_id", proofId)
+    .eq("user_id", userId);
+  if (error) return { liked: false, saved: false };
+  const kinds = new Set((data ?? []).map((r) => (r as Row).kind));
+  return { liked: kinds.has("like"), saved: kinds.has("save") };
+}
+
 export async function loadProofById(
   id: string,
   viewerId: string | null,

@@ -6,6 +6,7 @@ import { hostOf, safeHref } from "@/lib/format";
 import type { Folder, SectionCard } from "@/lib/types";
 import { ACCENTS } from "@/lib/types";
 import { VerificationBadge } from "./Badge";
+import ShareCardButton from "./ShareCardButton";
 
 export function FolderCard({
   folder,
@@ -50,7 +51,7 @@ export function FolderCard({
   );
 }
 
-export function SectionCardView({ card, accent }: { card: SectionCard; accent: string }) {
+export function SectionCardView({ card, accent, username }: { card: SectionCard; accent: string; username?: string }) {
   const href = safeHref(card.linkUrl);
   const kicker = card.dateLabel || (href ? hostOf(href) : "");
   const color = ACCENTS[accent] ?? ACCENTS.sage;
@@ -70,8 +71,9 @@ export function SectionCardView({ card, accent }: { card: SectionCard; accent: s
             {card.description}
           </p>
         )}
-        <div className="mt-auto pt-[9px]">
+        <div className="mt-auto flex items-center justify-between pt-[9px]">
           <VerificationBadge verification={card.verification} compact />
+          <ShareCardButton kind="skill" card={card} username={username} compact />
         </div>
         {href && (
           <a

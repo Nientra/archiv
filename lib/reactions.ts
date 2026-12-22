@@ -1,8 +1,34 @@
 "use client";
 
-// Likes and saves are kept on this device for now: there is no reactions table
-// yet, and a button that pretends to save something it did not is worse than a
-// button that honestly remembers locally.
+// The liked/saved toggle state for one proof.
+//
+// Supabase mode: the state lives in the proof_reactions table, read and
+// written through the store, so a like survives a reload and works on any
+// device. Demo mode: this browser's localStorage, exactly as before.
+
+import { backendName, getMyReactions, setReaction } from "./store";
+
+export interface MyReactionState {
+  liked: boolean;
+  saved: boolean;
+}
+
+export async function getMyReactionState(proofId: string): Promise<MyReactionState> {
+  if (backendName() === "supabase") return getMyReactions(proofId);
+  return { liked: isLiked(proofId), saved: isSaved(proofId) };
+}
+
+export async function setMyReaction(proofId: string, kind: "like" | "save", on: boolean): Promise<void> {
+  if (backendName() === "supabase") {
+    await setReaction(proofId, kind, on);
+    return;
+  }
+  setLocal(kind === "like" ? "liked" : "saved", proofId, on);
+}
+
+// ---------------------------------------------------------------------------
+// Demo-mode local state (localStorage). Kept for demo mode only.
+// ---------------------------------------------------------------------------
 
 const KEY = "archiv-reactions-v1";
 
@@ -35,6 +61,13 @@ function write(state: State): void {
   }
 }
 
+function setLocal(kind: "liked" | "saved", id: string, on: boolean): void {
+  const state = read();
+  const list = state[kind];
+  const next = on ? (list.includes(id) ? list : [...list, id]) : list.filter((x) => x !== id);
+  write({ ...state, [kind]: next });
+}
+
 export function isLiked(id: string): boolean {
   return read().liked.includes(id);
 }
@@ -44,9 +77,7 @@ export function isSaved(id: string): boolean {
 }
 
 export function toggle(kind: "liked" | "saved", id: string): boolean {
-  const state = read();
-  const list = state[kind];
-  const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
-  write({ ...state, [kind]: next });
-  return next.includes(id);
+  const next = !read()[kind].includes(id);
+  setLocal(kind, id, next);
+  return next;
 }

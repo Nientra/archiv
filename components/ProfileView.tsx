@@ -2,15 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Globe, Loader2, Lock, LogOut, MapPin, Pencil, Plus, Share2, Sparkles, UserPlus } from "lucide-react";
+import { Check, Eye, Globe, Loader2, Lock, LogOut, MapPin, Pencil, Plus, Share2, Sparkles, UserPlus } from "lucide-react";
 import { initials, plural, todayIso } from "@/lib/format";
 import { compressPhoto } from "@/lib/image";
 import * as store from "@/lib/store";
+import { loadStarterContent } from "@/lib/starter";
 import { signOut } from "@/lib/supabase";
 import type { Folder, ProfileBundle, Proof, Section } from "@/lib/types";
 import { AddChip } from "./Badge";
 import { FolderCard, SectionCardView } from "./Cards";
 import { ProofCard } from "./ProofCard";
+import ShareCardButton from "./ShareCardButton";
 import { CardSheet, EditProfileSheet, FolderSheet, SectionMenuSheet, SectionSheet, ErrorLine } from "./Sheets";
 
 export function ProfileView({
@@ -18,11 +20,14 @@ export function ProfileView({
   isOwner,
   viewerId,
   onChange,
+  publicPreview = false,
 }: {
   bundle: ProfileBundle;
   isOwner: boolean;
   viewerId: string | null;
   onChange: () => Promise<void> | void;
+  /** Logged-out visitor on the home page: show the "viewing" pill + sign-in. */
+  publicPreview?: boolean;
 }) {
   const { profile, folders, sections, cards, proofs, reactions } = bundle;
   const [sheet, setSheet] = useState<
@@ -52,6 +57,22 @@ export function ProfileView({
     window.location.href = where;
   }
   const [note, setNote] = useState("");
+  const [starterBusy, setStarterBusy] = useState(false);
+  const [starterDone, setStarterDone] = useState(false);
+
+  async function loadStarter() {
+    setStarterBusy(true);
+    setError("");
+    try {
+      await loadStarterContent(profile.id);
+      setStarterDone(true);
+      await onChange();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The starter content could not be added.");
+    } finally {
+      setStarterBusy(false);
+    }
+  }
 
   const verifiedCount = proofs.filter((p) => p.verification.status === "verified").length;
   const pinned = proofs.filter((p) => p.pinned);
@@ -167,6 +188,23 @@ export function ProfileView({
         </div>
       )}
 
+      {publicPreview && (
+        <div
+          className="mx-4 flex items-center justify-between gap-2 rounded-full border px-3.5 py-2"
+          style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+        >
+          <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] font-semibold">
+            <Eye size={13} style={{ color: "var(--accent)" }} />
+            <span className="truncate">
+              You&rsquo;re viewing {profile.name || `@${profile.username}`}&rsquo;s public profile
+            </span>
+          </span>
+          <Link href="/signin" className="shrink-0 text-[11.5px] font-bold" style={{ color: "var(--accent-deep)" }}>
+            Sign in
+          </Link>
+        </div>
+      )}
+
       {/* ---------------------------------------------------------- banner */}
       <section className="banner rise mx-4 p-4">
         <div className="flex items-start gap-3">
@@ -261,11 +299,12 @@ export function ProfileView({
           <div className="flex-1 border-l pl-3" style={{ borderColor: "#eedcc6" }}>
             <div className="serif text-[23px] font-semibold leading-none">{proofs.length}</div>
             <div className="label mt-1.5">Proofs</div>
-            {verifiedCount > 0 && (
-              <div className="mt-0.5 text-[11px] font-semibold" style={{ color: "var(--sage-ink)" }}>
-                {verifiedCount} verified
-              </div>
-            )}
+          </div>
+          <div className="flex-1 border-l pl-3" style={{ borderColor: "#eedcc6" }}>
+            <div className="serif text-[23px] font-semibold leading-none" style={{ color: "var(--sage-ink)" }}>
+              {verifiedCount}
+            </div>
+            <div className="label mt-1.5">Verified</div>
           </div>
           <div className="flex-1 border-l pl-3" style={{ borderColor: "#eedcc6" }}>
             <div className="serif text-[23px] font-semibold leading-none">
@@ -309,6 +348,15 @@ export function ProfileView({
           <button type="button" className="btn flex-1" onClick={share}>
             <Share2 size={14} /> Share profile
           </button>
+          <span className="flex flex-1">
+            <ShareCardButton
+              kind="profile"
+              profile={profile}
+              stats={{ folders: folders.length, proofs: proofs.length, verified: verifiedCount }}
+              username={profile.username}
+              wide
+            />
+          </span>
         </div>
         {note && (
           <p className="mono mt-2 truncate text-[10px]" style={{ color: "var(--muted-2)" }}>
@@ -316,6 +364,25 @@ export function ProfileView({
           </p>
         )}
       </section>
+
+      {/* ------------------------------------------- starter content (owner, empty profile only) */}
+      {isOwner && !starterDone && folders.length === 0 && proofs.length === 0 && (
+        <section className="mx-4 rounded-2xl border border-dashed p-4" style={{ borderColor: "#dfc5a6", background: "var(--panel)" }}>
+          <p className="flex items-center gap-2 text-[13px] font-semibold">
+            <Sparkles size={15} style={{ color: "var(--accent)" }} />
+            Start with your real work
+          </p>
+          <p className="mt-1.5 text-[12px] leading-relaxed" style={{ color: "var(--muted)" }}>
+            Load your starter folders &amp; proofs — 8 folders, 4 sections and 12 proofs from your real work
+            (Hacking, Japanese, TrackMe, ReconTriage, NVIDIA Inception…). Only the 3 pinned best proofs go
+            public; the rest stay private until you open them.
+          </p>
+          <button type="button" className="btn fill mt-3 w-full" onClick={() => void loadStarter()} disabled={starterBusy}>
+            {starterBusy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+            {starterBusy ? "Adding…" : "Load my starter folders & proofs"}
+          </button>
+        </section>
+      )}
 
       {/* --------------------------------------------------------- pinned */}
       {pinned.length > 0 && (
@@ -417,7 +484,7 @@ export function ProfileView({
                 />
               ))}
               {sectionCards.map((card) => (
-                <SectionCardView key={card.id} card={card} accent={section.accent} />
+                <SectionCardView key={card.id} card={card} accent={section.accent} username={profile.username} />
               ))}
               {isOwner && (
                 <AddChip

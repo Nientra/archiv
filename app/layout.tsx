@@ -3,6 +3,7 @@ import "./globals.css";
 import { TabBar } from "@/components/Chrome";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://archiv-drab.vercel.app"),
   title: "Archiv — your learning, archived",
   description:
     "A folder-first proof profile: folders of what you are learning, proofs that name their source, and a clear line between what was fetched and what only you can attest.",

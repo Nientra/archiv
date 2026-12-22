@@ -6,11 +6,13 @@ import Link from "next/link";
 import { ArrowLeft, Bookmark, Check, Globe, Heart, Loader2, Lock, MessageCircle, Pin, Share2, Trash2 } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
 import { VerificationBadge } from "@/components/Badge";
+import ShareCardButton from "@/components/ShareCardButton";
+import { VerifyProof } from "@/components/VerifyProof";
 import { formatDateLabel, hostOf, safeHref } from "@/lib/format";
 import * as store from "@/lib/store";
 import type { Folder, Profile, Proof } from "@/lib/types";
 import { useSession } from "@/lib/useArchiv";
-import { isLiked, isSaved } from "@/lib/reactions";
+import { getMyReactionState, setMyReaction } from "@/lib/reactions";
 
 interface Loaded {
   proof: Proof;
@@ -56,15 +58,25 @@ export default function ProofPage() {
   }, [id, session.ready, session.userId]);
 
   useEffect(() => {
-    setLiked(isLiked(id));
-    setSaved(isSaved(id));
+    let alive = true;
+    getMyReactionState(id)
+      .then((state) => {
+        if (!alive) return;
+        setLiked(state.liked);
+        setSaved(state.saved);
+      })
+      .catch(() => {});
     store
       .loadReactionCounts([id])
       .then((counts) => {
+        if (!alive) return;
         setLikes(counts[id]?.likes ?? 0);
         setSaves(counts[id]?.saves ?? 0);
       })
       .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, [id]);
 
   async function react(kind: "like" | "save") {
@@ -77,7 +89,7 @@ export default function ProofPage() {
       setSaves((n) => Math.max(0, n + (on ? 1 : -1)));
     }
     try {
-      await store.setReaction(id, kind, on);
+      await setMyReaction(id, kind, on);
     } catch (err) {
       if (kind === "like") {
         setLiked(!on);
@@ -154,6 +166,7 @@ export default function ProofPage() {
         right={
           <div className="flex items-center gap-2">
             <ThemeToggle />
+            <ShareCardButton kind="proof" proof={proof} folderName={folder?.name} username={profile.username} compact />
             <button
               type="button"
               onClick={share}
@@ -341,6 +354,10 @@ export default function ProofPage() {
         <p className="serif mt-3 text-[12.5px] italic" style={{ color: "var(--muted)" }}>
           &ldquo;The source is fetched. The words around it are mine.&rdquo;
         </p>
+
+        {isOwner && !verified && (
+          <VerifyProof proof={proof} onApplied={() => void act("verify", async () => {})} />
+        )}
 
         {proof.links.length > 0 && (
           <div className="mt-4 space-y-2">

@@ -345,7 +345,11 @@ drop policy if exists reactions_read_visible on public.proof_reactions;
 create policy reactions_read_visible on public.proof_reactions
   for select using (
     user_id = auth.uid()
-    or exists (select 1 from public.proofs p where p.id = proof_id)
+    or exists (
+      select 1 from public.proofs p
+      where p.id = proof_id
+        and (p.visibility = 'public' or p.owner_id = auth.uid())
+    )
   );
 
 drop policy if exists reactions_insert_own on public.proof_reactions;

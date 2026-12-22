@@ -7,12 +7,24 @@ import { ProfileView } from "@/components/ProfileView";
 import { backendName } from "@/lib/store";
 import { useBundle, useSession } from "@/lib/useArchiv";
 
+// The profile a logged-out visitor sees on the home page. Overridable in
+// Vercel: set NEXT_PUBLIC_OWNER_USERNAME to the owner's username.
+const OWNER_USERNAME = process.env.NEXT_PUBLIC_OWNER_USERNAME || "subash";
+
 export default function HomePage() {
   const session = useSession();
   const { bundle, loading, error, refresh } = useBundle(
     null,
     session.userId,
     session.ready && Boolean(session.userId),
+  );
+  // Public preview for logged-out visitors (Supabase only). This loads the
+  // same public bundle /u/[owner] serves, so only public proofs can ever
+  // render here — private proofs stay hidden by the bundle query itself.
+  const preview = useBundle(
+    OWNER_USERNAME,
+    null,
+    session.ready && !session.userId && backendName() === "supabase",
   );
 
   if (!session.ready) {
@@ -26,7 +38,34 @@ export default function HomePage() {
     );
   }
 
-  if (backendName() === "supabase" && !session.userId) {
+  if (!session.userId && backendName() === "supabase") {
+    if (preview.loading && !preview.bundle) {
+      return (
+        <>
+          <TopBar right={<ThemeToggle />} />
+          <div className="flex justify-center py-16">
+            <Loader2 className="animate-spin" size={20} style={{ color: "var(--muted)" }} />
+          </div>
+        </>
+      );
+    }
+
+    if (preview.bundle) {
+      return (
+        <>
+          <TopBar right={<ThemeToggle />} />
+          <ProfileView
+            bundle={preview.bundle}
+            isOwner={false}
+            viewerId={null}
+            onChange={preview.refresh}
+            publicPreview
+          />
+        </>
+      );
+    }
+
+    // No public owner profile exists yet — keep the sign-in card as fallback.
     return (
       <>
         <TopBar right={<ThemeToggle />} />

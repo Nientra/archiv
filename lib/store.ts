@@ -191,6 +191,10 @@ export async function setReaction(
   return live() ? sb.setReaction(proofId, kind, on) : demo.setReaction(proofId, kind, on);
 }
 
+export async function getMyReactions(proofId: string): Promise<{ liked: boolean; saved: boolean }> {
+  return live() ? sb.getMyReactions(proofId) : demo.getMyReactions(proofId);
+}
+
 // ---------------------------------------------------------------- follows
 
 export async function isFollowing(viewerId: string | null, username: string): Promise<boolean> {

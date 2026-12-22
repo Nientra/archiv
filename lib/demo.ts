@@ -414,6 +414,14 @@ export async function loadReactionCounts(proofIds: string[]): Promise<Record<str
   return loadReactionCountsSync(proofIds);
 }
 
+export async function getMyReactions(proofId: string): Promise<{ liked: boolean; saved: boolean }> {
+  const rows = readReactions().filter((r) => r.proof_id === proofId);
+  return {
+    liked: rows.some((r) => r.kind === "like"),
+    saved: rows.some((r) => r.kind === "save"),
+  };
+}
+
 export async function setReaction(proofId: string, kind: "like" | "save", on: boolean): Promise<void> {
   const rows = readReactions().filter((r) => !(r.proof_id === proofId && r.kind === kind));
   if (on) rows.push({ proof_id: proofId, kind });
