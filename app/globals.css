@@ -850,3 +850,13 @@ body {
 .dark .tab { color: #bda48e; }
 .dark .tab.on { color: #f0a06a; }
 .dark .topbar-avatar { border-color: #5c4534; background: #33251a; color: #f7ead9; }
+
+/* Muted text must stay readable on a dark surface: the small meta lines on a
+   proof card (handle · date) and every other muted label were too dim. */
+.dark [data-theme="warm"],
+.dark [data-theme="slate"],
+.dark [data-theme="moss"],
+.dark [data-theme="ink"] {
+  --muted: color-mix(in srgb, var(--text) 80%, var(--bg));
+  --muted-2: color-mix(in srgb, var(--text) 70%, var(--bg));
+}
