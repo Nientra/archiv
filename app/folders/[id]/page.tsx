@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, Loader2, Plus, Search } from "lucide-react";
+import { ChevronRight, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
 import { ProofCard } from "@/components/ProofCard";
 import { FolderCard } from "@/components/Cards";
@@ -31,6 +31,8 @@ export default function FolderPage() {
   const [sheet, setSheet] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const uploadInput = useRef<HTMLInputElement | null>(null);
 
   const folder = bundle?.folders.find((f) => f.id === folderId) ?? null;
@@ -178,7 +180,51 @@ export default function FolderPage() {
               {children.length > 0 ? ` · ${children.length} ${children.length === 1 ? "folder" : "folders"}` : ""}
             </p>
           </div>
+          {isOwner && (
+            <button
+              type="button"
+              aria-label={`Delete ${folder.name}`}
+              onClick={() => setConfirmDelete(true)}
+              className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full border"
+              style={{ borderColor: "var(--line-2)", color: "var(--muted)" }}
+            >
+              <Trash2 size={13} />
+            </button>
+          )}
         </div>
+
+        {confirmDelete && (
+          <div className="mt-3 rounded-xl border p-3" style={{ borderColor: "#f0d3d3", background: "#fdf3f3" }}>
+            <p className="text-[12px] leading-relaxed" style={{ color: "#a32d2d" }}>
+              Delete {folder.name}? Its proofs are kept and become unfiled. Folders inside it are deleted too.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button type="button" className="btn flex-1" onClick={() => setConfirmDelete(false)} disabled={deleting}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn flex-1"
+                style={{ color: "#a32d2d", borderColor: "#f0d3d3" }}
+                disabled={deleting}
+                onClick={async () => {
+                  setDeleting(true);
+                  setError("");
+                  try {
+                    await store.deleteFolder(folder.id);
+                    window.location.href = folder.parentId ? `/folders/${folder.parentId}` : "/";
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Could not delete the folder.");
+                    setDeleting(false);
+                  }
+                }}
+              >
+                {deleting ? <Loader2 size={14} className="animate-spin" /> : null}
+                Delete folder
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="mt-3 flex gap-2">
           <div className="flex flex-1 items-center gap-2 rounded-full border px-3 py-2" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
