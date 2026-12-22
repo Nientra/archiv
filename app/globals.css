@@ -988,3 +988,29 @@ html.dark .profile-page[data-has-bg="true"] {
     0 1px 3px rgba(0, 0, 0, 0.88),
     0 0 22px rgba(0, 0, 0, 0.72);
 }
+
+/* The name block is the one place the type alone has to hold a bright cloud:
+   heavier and slightly larger on the name, and a tighter, stronger halo on the
+   name and the handle/location lines, tuned per mode. */
+.profile-page[data-has-bg="true"] .banner h1 {
+  font-size: 1.1em;
+  font-weight: 700;
+  text-shadow:
+    0 1px 2px color-mix(in srgb, var(--bg) 100%, transparent),
+    0 0 8px color-mix(in srgb, var(--bg) 96%, transparent),
+    0 0 22px color-mix(in srgb, var(--bg) 86%, transparent);
+}
+.profile-page[data-has-bg="true"] .banner p {
+  font-weight: 600;
+  text-shadow:
+    0 1px 2px color-mix(in srgb, var(--bg) 100%, transparent),
+    0 0 10px color-mix(in srgb, var(--bg) 94%, transparent),
+    0 0 24px color-mix(in srgb, var(--bg) 82%, transparent);
+}
+html.dark .profile-page[data-has-bg="true"] .banner h1,
+html.dark .profile-page[data-has-bg="true"] .banner p {
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.94),
+    0 0 10px rgba(0, 0, 0, 0.86),
+    0 0 26px rgba(0, 0, 0, 0.72);
+}
