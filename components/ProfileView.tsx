@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Eye, FileText, Github, Globe, Instagram, Link as LinkIcon, Linkedin, Loader2, Lock, LogOut, MapPin, Pencil, Plus, Share2, Sparkles, Twitter, UserPlus, Youtube } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { initials, plural, todayIso } from "@/lib/format";
+import { initials, plural, safeHref, todayIso } from "@/lib/format";
 import { compressPhoto } from "@/lib/image";
 import * as store from "@/lib/store";
 import { loadStarterContent } from "@/lib/starter";
@@ -353,10 +353,14 @@ export function ProfileView({
           <div className="mt-3 flex flex-wrap gap-2">
             {links.map((link) => {
               const Icon = LINK_ICONS[link.kind] ?? LinkIcon;
+              // Never trust a stored URL: safeHref only lets http(s) through,
+              // so a javascript: or data: value cannot become a live href.
+              const href = safeHref(link.url);
+              if (!href) return null;
               return (
                 <a
                   key={link.id}
-                  href={link.url}
+                  href={href}
                   target="_blank"
                   rel="noreferrer"
                   className="chip"
