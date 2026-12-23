@@ -51,7 +51,11 @@ export async function POST(req: Request) {
     email_confirm: true,
     // needs_onboarding keeps a half-finished sign-up honest: whoever drops out
     // before picking a handle is sent back into onboarding next time.
-    user_metadata: { ...(requested ? { username: requested } : {}), needs_onboarding: true },
+    user_metadata: {
+      ...(requested ? { username: requested } : {}),
+      username_chosen: Boolean(requested),
+      needs_onboarding: true,
+    },
   });
   console.log("signup createUser", { ms: Date.now() - started, status: error?.status ?? "ok" });
 

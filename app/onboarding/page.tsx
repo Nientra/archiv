@@ -17,7 +17,8 @@ import type { Profile, ThemeName } from "@/lib/types";
  * Finishing lands on the person's own profile.
  */
 
-const STEPS = ["Handle", "Photo", "Banner", "Background", "Theme"] as const;
+type StepId = "handle" | "photo" | "banner" | "background" | "theme";
+const ALL_STEPS: StepId[] = ["handle", "photo", "banner", "background", "theme"];
 const HANDLE = /^[a-z0-9_]{3,20}$/;
 
 const THEMES: [ThemeName, string][] = [
@@ -50,6 +51,32 @@ export default function OnboardingPage() {
   const [handle, setHandle] = useState("");
   const [handleState, setHandleState] = useState<HandleState>("idle");
   const handleTouched = useRef(false);
+  // A handle picked at sign-up (or an account that already had one) skips the
+  // handle step: onboarding starts at the photo instead.
+  const [usernameChosen, setUsernameChosen] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    if (!supabase) {
+      setUsernameChosen(false);
+      return;
+    }
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        const meta = data.user?.user_metadata as { username_chosen?: boolean } | undefined;
+        if (alive) setUsernameChosen(Boolean(meta?.username_chosen));
+      })
+      .catch(() => alive && setUsernameChosen(false));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const steps = useMemo<StepId[]>(
+    () => (usernameChosen ? ALL_STEPS.filter((s) => s !== "handle") : ALL_STEPS),
+    [usernameChosen],
+  );
 
   useEffect(() => {
     if (session.ready && !session.userId) router.replace("/signin");
@@ -128,7 +155,7 @@ export default function OnboardingPage() {
 
   async function next() {
     setError("");
-    if (step === 0 && profile) {
+    if (steps[step] === "handle" && profile) {
       const value = handle.trim().toLowerCase();
       if (value && value !== profile.username) {
         if (!HANDLE.test(value)) {
@@ -146,7 +173,7 @@ export default function OnboardingPage() {
         }
       }
     }
-    if (step === STEPS.length - 1) finish();
+    if (step === steps.length - 1) finish();
     else setStep((s) => s + 1);
   }
 
@@ -159,7 +186,7 @@ export default function OnboardingPage() {
     return { tone: "muted", text: "" };
   }, [handleState]);
 
-  if (loading || !profile) {
+  if (loading || !profile || usernameChosen === null) {
     return (
       <>
         <TopBar right={<ThemeToggle />} />
@@ -170,7 +197,8 @@ export default function OnboardingPage() {
     );
   }
 
-  const last = step === STEPS.length - 1;
+  const current = steps[step] ?? steps[0];
+  const last = step === steps.length - 1;
 
   return (
     <>
@@ -178,14 +206,14 @@ export default function OnboardingPage() {
       <div className="mx-auto mt-4 max-w-[560px] px-4 pb-24">
         <div className="flex items-center justify-between">
           <p className="mono text-[10px] uppercase tracking-[0.18em]" style={{ color: "var(--muted)" }}>
-            Step {step + 1} of {STEPS.length}
+            Step {step + 1} of {steps.length}
           </p>
           <button type="button" onClick={finish} className="text-[12px] font-semibold" style={{ color: "var(--accent-deep)" }}>
             Finish now
           </button>
         </div>
         <div className="mt-2 flex gap-1.5">
-          {STEPS.map((s, i) => (
+          {steps.map((s, i) => (
             <span
               key={s}
               className="h-1 flex-1 rounded-full"
@@ -195,7 +223,7 @@ export default function OnboardingPage() {
         </div>
 
         <div className="card mt-4 p-5">
-          {step === 0 && (
+          {current === "handle" && (
             <div>
               <h1 className="serif text-[22px] font-semibold">Pick your handle</h1>
               <p className="mt-1 text-[12px]" style={{ color: "var(--muted)" }}>
@@ -228,7 +256,7 @@ export default function OnboardingPage() {
             </div>
           )}
 
-          {step === 1 && (
+          {current === "photo" && (
             <div>
               <h1 className="serif text-[22px] font-semibold">Add a profile photo</h1>
               <p className="mt-1 text-[12px]" style={{ color: "var(--muted)" }}>
@@ -252,7 +280,7 @@ export default function OnboardingPage() {
             </div>
           )}
 
-          {step === 2 && (
+          {current === "banner" && (
             <div>
               <h1 className="serif text-[22px] font-semibold">Add a banner</h1>
               <p className="mt-1 text-[12px]" style={{ color: "var(--muted)" }}>
@@ -268,7 +296,7 @@ export default function OnboardingPage() {
             </div>
           )}
 
-          {step === 3 && (
+          {current === "background" && (
             <div>
               <h1 className="serif text-[22px] font-semibold">Choose a background</h1>
               <p className="mt-1 text-[12px]" style={{ color: "var(--muted)" }}>
@@ -302,7 +330,7 @@ export default function OnboardingPage() {
             </div>
           )}
 
-          {step === 4 && (
+          {current === "theme" && (
             <div>
               <h1 className="serif text-[22px] font-semibold">Pick a theme</h1>
               <p className="mt-1 text-[12px]" style={{ color: "var(--muted)" }}>
