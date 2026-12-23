@@ -35,7 +35,7 @@ import { loadStarterContent } from "@/lib/starter";
 import { signOut } from "@/lib/supabase";
 import type { Folder, ProfileBundle, ProfileLinkKind, Proof, Section } from "@/lib/types";
 import { FolderCard, SectionCardView } from "./Cards";
-import { rememberOwnerAvatar } from "./Chrome";
+import { forgetOwnerAvatar, rememberOwnerAvatar } from "./Chrome";
 import { ProofCard } from "./ProofCard";
 import ShareCardButton from "./ShareCardButton";
 import { BannerSheet, GoalSheet, IdentitySheet, LinksSheet, LookSheet, PhotoSheet } from "./EditSheets";
@@ -154,6 +154,9 @@ export function ProfileView({
     } catch {
       // Clearing the browser session is what matters; go anyway.
     }
+    // Drop the cached face and handle too, so a reload or a new tab cannot
+    // show this account's avatar after sign-out.
+    forgetOwnerAvatar();
     window.location.href = where;
   }
   const [note, setNote] = useState("");

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BookOpenText, CalendarDays, ChevronLeft, Compass, Moon, Plus, Sun } from "lucide-react";
+import { BookOpenText, CalendarDays, ChevronLeft, Compass, LogIn, Moon, Plus, Sun } from "lucide-react";
+import { useSession } from "@/lib/useArchiv";
 import { initials } from "@/lib/format";
 
 /**
@@ -20,6 +21,17 @@ export function rememberOwnerAvatar(name: string, url: string | null, username?:
     window.dispatchEvent(new Event(AVATAR_EVENT));
   } catch {
     /* private mode — the initials fallback still works */
+  }
+}
+
+/** Signing out drops the cached face and handle, so no reload or fresh tab can
+    show the previous owner. */
+export function forgetOwnerAvatar(): void {
+  try {
+    window.localStorage.removeItem(AVATAR_KEY);
+    window.dispatchEvent(new Event(AVATAR_EVENT));
+  } catch {
+    /* private mode — nothing was cached to begin with */
   }
 }
 
@@ -42,8 +54,20 @@ export function useOwnerAvatar(): { name: string; url: string | null; username?:
 }
 
 function AvatarLink() {
+  const session = useSession();
   const avatar = useOwnerAvatar();
   const [broken, setBroken] = useState(false);
+
+  // Signed out, the header offers the way in instead of wearing someone's face.
+  if (session.ready && !session.userId) {
+    return (
+      <Link href="/signin" className="topbar-signin" aria-label="Sign in" title="Sign in">
+        <LogIn size={14} />
+        <span>Sign in</span>
+      </Link>
+    );
+  }
+
   // The avatar is the profile's front door. The root is the home page now, so
   // it points at /u/<handle> and falls back to Explore when no handle is known.
   const href = avatar?.username ? `/u/${avatar.username}` : "/explore";

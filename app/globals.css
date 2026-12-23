@@ -1200,3 +1200,17 @@ html.dark .profile-page[data-has-bg="true"] .name-block {
   border-radius: 12px;
   padding: 4px 10px;
 }
+
+/* Signed-out header: the way in, in place of someone else's face. */
+.topbar-signin {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line-2, var(--line));
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-deep);
+  background: var(--panel);
+}
