@@ -403,6 +403,61 @@ function drawVerification(
   return y + 52 + 10;
 }
 
+/** The middle of the card was empty cream. A proof with a photo gets the
+    photo, wide and rounded, filling the gap above the footer; a proof
+    without one gets a small sunset panel instead, so neither card is a
+    blank sheet. Skips itself when a long title leaves no room. */
+function drawPhotoPanel(
+  ctx: CanvasRenderingContext2D,
+  t: CardTheme,
+  img: HTMLImageElement | null,
+  y: number,
+  maxBottom: number,
+): number {
+  const gap = maxBottom - y;
+  if (gap < 160) return y;
+  const h = Math.min(gap, 320);
+  const x = MARGIN;
+  const w = W - MARGIN * 2;
+  if (img) {
+    ctx.save();
+    roundRect(ctx, x, y, w, h, 24);
+    ctx.clip();
+    drawCover(ctx, img, x, y, w, h);
+    ctx.restore();
+    ctx.strokeStyle = t.line;
+    ctx.lineWidth = 2;
+    roundRect(ctx, x, y, w, h, 24);
+    ctx.stroke();
+    return y + h + 28;
+  }
+  // No photo: a soft sunset panel — a peach wash, a sun disc, two clouds.
+  const grad = ctx.createLinearGradient(0, y, 0, y + h);
+  grad.addColorStop(0, t.accent);
+  grad.addColorStop(1, t.accentDeep);
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = grad;
+  roundRect(ctx, x, y, w, h, 24);
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = t.accent;
+  ctx.globalAlpha = 0.9;
+  ctx.beginPath();
+  ctx.arc(x + w - 130, y + h / 2, 56, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.globalAlpha = 0.55;
+  ctx.beginPath();
+  ctx.ellipse(x + 170, y + h * 0.38, 120, 34, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x + 300, y + h * 0.62, 90, 26, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  return y + h + 28;
+}
+
 function drawFooter(ctx: CanvasRenderingContext2D, t: CardTheme, username: string, qr: HTMLImageElement | null) {
   const dividerY = H - 215;
   ctx.strokeStyle = t.line;
@@ -454,6 +509,8 @@ async function renderProofCard(props: Extract<ShareCardProps, { kind: "proof" }>
     y = drawDetail(ctx, t, truncate(props.proof.description, 140), y) + 40;
   }
   y = drawVerification(ctx, t, props.proof.verification, y);
+  const photo = await loadImage(props.proof.photoUrl ?? props.proof.photos?.[0]);
+  drawPhotoPanel(ctx, t, photo, y, H - 215 - 24);
 
   const qr = await qrImage(profileUrl(props.username ?? "subash"));
   drawFooter(ctx, t, props.username ?? "subash", qr);
@@ -522,6 +579,62 @@ function drawGoalBar(
   return noteY;
 }
 
+/** Three stat columns (folders · proofs · verified) fill the middle of the
+    profile card — the numbers were passed in but never drawn. Skips itself
+    when a long bio or goal leaves no room above the footer. */
+function drawStatsRow(
+  ctx: CanvasRenderingContext2D,
+  t: CardTheme,
+  stats: { folders: number; proofs: number; verified: number },
+  y: number,
+  maxBottom: number,
+): number {
+  const need = 140;
+  if (maxBottom - y < need) return y;
+  const cols = [
+    { n: stats.folders, label: "FOLDERS" },
+    { n: stats.proofs, label: "PROOFS" },
+    { n: stats.verified, label: "VERIFIED" },
+  ];
+  const colW = (W - MARGIN * 2) / 3;
+  ctx.strokeStyle = t.line;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(MARGIN, y);
+  ctx.lineTo(W - MARGIN, y);
+  ctx.stroke();
+  cols.forEach((c, i) => {
+    const cx = MARGIN + colW * i;
+    ctx.fillStyle = t.ink;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = `700 64px ${SERIF}`;
+    ctx.fillText(String(c.n), cx, y + 78);
+    ctx.fillStyle = t.muted;
+    ctx.font = `700 26px ${SANS}`;
+    try {
+      (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "4px";
+    } catch {
+      // ignore
+    }
+    ctx.fillText(c.label, cx, y + 124);
+    try {
+      (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "0px";
+    } catch {
+      // ignore
+    }
+    if (i > 0) {
+      ctx.strokeStyle = t.line;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 28, y + 18);
+      ctx.lineTo(cx - 28, y + 124);
+      ctx.stroke();
+    }
+  });
+  return y + need;
+}
+
 async function renderGoalCard(props: Extract<ShareCardProps, { kind: "goal" }>): Promise<HTMLCanvasElement> {
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -566,6 +679,7 @@ async function renderProfileCard(props: Extract<ShareCardProps, { kind: "profile
     ctx.fillText(`${props.profile.goalTitle} — ${progress}% there`, MARGIN, y);
     y = drawGoalBar(ctx, t, progress, y + 8, false);
   }
+  drawStatsRow(ctx, t, props.stats, y + 44, H - 215 - 24);
 
   const qr = await qrImage(profileUrl(props.username ?? "subash"));
   drawFooter(ctx, t, props.username ?? "subash", qr);
