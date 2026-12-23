@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { ArrowRight, FolderOpen, Loader2, LogIn, Share2, ShieldCheck } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
-import { ProfileView } from "@/components/ProfileView";
 import { backendName } from "@/lib/store";
 import { useBundle, useSession } from "@/lib/useArchiv";
 import type { ProfileBundle } from "@/lib/types";
@@ -14,11 +13,20 @@ const OWNER_USERNAME = "subashmk";
 
 const panel = { border: "1px solid var(--line)", background: "var(--panel)" } as const;
 
-/** The home page a logged-out visitor lands on: what Archiv is, where the
-    owner's public profile lives, and how to sign in. The profile itself
-    lives at /u/subashmk — the root link no longer opens it directly. */
-function LandingPage({ bundle }: { bundle: ProfileBundle | null }) {
+/** The home page: what Archiv is, the featured profile, and how to sign in.
+    The profile itself lives at /u/<handle> — the root link never opens it
+    directly, signed in or not. */
+function LandingPage({
+  bundle,
+  signedIn = false,
+  ownUsername,
+}: {
+  bundle: ProfileBundle | null;
+  signedIn?: boolean;
+  ownUsername?: string;
+}) {
   const p = bundle?.profile;
+  const profileHref = signedIn && ownUsername ? `/u/${ownUsername}` : `/u/${OWNER_USERNAME}`;
   const verified = bundle ? bundle.proofs.filter((pr) => pr.verification.status === "verified").length : 0;
   return (
     <div className="mx-auto w-full max-w-[560px] px-4 pb-16">
@@ -32,20 +40,24 @@ function LandingPage({ bundle }: { bundle: ProfileBundle | null }) {
           profile — folders, not feeds. No streaks, no noise. Every proof names the source it was checked against.
         </p>
         <div className="mt-5 flex flex-col gap-2">
-          <Link href={`/u/${OWNER_USERNAME}`} className="btn fill w-full">
-            View Subash&apos;s profile <ArrowRight size={15} />
+          <Link href={profileHref} className="btn fill w-full">
+            {signedIn ? "Open your profile" : "View Subash's profile"} <ArrowRight size={15} />
           </Link>
-          <Link href="/signin" className="btn w-full">
-            <LogIn size={15} /> Sign in
-          </Link>
-          <p className="mono mt-1 text-center text-[10px]" style={{ color: "var(--muted-2)" }}>
-            email link · no password
-          </p>
+          {!signedIn && (
+            <>
+              <Link href="/signin" className="btn w-full">
+                <LogIn size={15} /> Sign in
+              </Link>
+              <p className="mono mt-1 text-center text-[10px]" style={{ color: "var(--muted-2)" }}>
+                email link · no password
+              </p>
+            </>
+          )}
         </div>
       </div>
 
       {p && bundle && (
-        <Link href={`/u/${OWNER_USERNAME}`} className="mt-4 block rounded-3xl p-5" style={panel}>
+        <Link href={profileHref} className="mt-4 block rounded-3xl p-5" style={panel}>
           <div className="flex items-center gap-3">
             {p.avatarUrl ? (
               <img src={p.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
@@ -182,10 +194,12 @@ export default function HomePage() {
     );
   }
 
+  // Signed in, the root is still the home page. Your own profile is one tap
+  // away at /u/<handle>, exactly like everyone else's.
   return (
     <>
       <TopBar right={<ThemeToggle />} />
-      <ProfileView bundle={bundle} isOwner viewerId={session.userId} onChange={refresh} />
+      <LandingPage bundle={bundle} signedIn ownUsername={bundle.profile.username} />
     </>
   );
 }

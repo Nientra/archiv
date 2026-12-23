@@ -14,22 +14,22 @@ import { initials } from "@/lib/format";
 const AVATAR_KEY = "archiv-owner-avatar";
 const AVATAR_EVENT = "archiv-avatar";
 
-export function rememberOwnerAvatar(name: string, url: string | null): void {
+export function rememberOwnerAvatar(name: string, url: string | null, username?: string): void {
   try {
-    window.localStorage.setItem(AVATAR_KEY, JSON.stringify({ name, url }));
+    window.localStorage.setItem(AVATAR_KEY, JSON.stringify({ name, url, username }));
     window.dispatchEvent(new Event(AVATAR_EVENT));
   } catch {
     /* private mode — the initials fallback still works */
   }
 }
 
-export function useOwnerAvatar(): { name: string; url: string | null } | null {
-  const [avatar, setAvatar] = useState<{ name: string; url: string | null } | null>(null);
+export function useOwnerAvatar(): { name: string; url: string | null; username?: string } | null {
+  const [avatar, setAvatar] = useState<{ name: string; url: string | null; username?: string } | null>(null);
   useEffect(() => {
     const read = () => {
       try {
         const raw = window.localStorage.getItem(AVATAR_KEY);
-        if (raw) setAvatar(JSON.parse(raw) as { name: string; url: string | null });
+        if (raw) setAvatar(JSON.parse(raw) as { name: string; url: string | null; username?: string });
       } catch {
         /* ignore */
       }
@@ -44,8 +44,11 @@ export function useOwnerAvatar(): { name: string; url: string | null } | null {
 function AvatarLink() {
   const avatar = useOwnerAvatar();
   const [broken, setBroken] = useState(false);
+  // The avatar is the profile's front door. The root is the home page now, so
+  // it points at /u/<handle> and falls back to Explore when no handle is known.
+  const href = avatar?.username ? `/u/${avatar.username}` : "/explore";
   return (
-    <Link href="/" className="topbar-avatar" aria-label="Your profile" title="Your profile">
+    <Link href={href} className="topbar-avatar" aria-label="Your profile" title="Your profile">
       {avatar?.url && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={avatar.url} alt="" onError={() => setBroken(true)} />

@@ -194,7 +194,7 @@ export function ProfileView({
 
   // The top bar shows the owner's face on every page from this cache.
   useEffect(() => {
-    if (isOwner) rememberOwnerAvatar(profile.name, profile.avatarUrl);
+    if (isOwner) rememberOwnerAvatar(profile.name, profile.avatarUrl, profile.username);
   }, [isOwner, profile.name, profile.avatarUrl]);
 
   // Upload straight from a section row: the photo becomes a private proof in

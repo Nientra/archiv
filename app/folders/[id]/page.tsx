@@ -116,7 +116,7 @@ export default function FolderPage() {
       <TopBar back={trail.length > 1 ? `/folders/${trail[trail.length - 2].id}` : "/skills"} title="Folder" right={<ThemeToggle />} />
       <div className="px-4 pt-4">
         <nav className="mono flex flex-wrap items-center gap-1 text-[10px]" style={{ color: "var(--muted)" }} aria-label="Breadcrumb">
-          <Link href="/" style={{ color: "var(--muted)" }}>
+          <Link href={bundle ? `/u/${bundle.profile.username}` : "/"} style={{ color: "var(--muted)" }}>
             Profile
           </Link>
           {trail.map((step, index) => (
