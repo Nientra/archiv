@@ -18,7 +18,7 @@ import type {
   ReactionCounts,
 } from "./types";
 import { ACCENTS, SELF_VERIFICATION, normalizeBackgroundStrength, normalizeProfileLinks } from "./types";
-import type { ExploreProof, PublicPerson } from "./types";
+import type { ExploreProof, PublicPerson, SearchHit } from "./types";
 import type { ProofInput } from "./demo";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -761,6 +761,40 @@ function cleanQuery(raw: string): string {
  * Row Level Security already hides a private proof and a private section, so
  * the filters here only narrow what the policies allow.
  */
+/** Folders and sections are private to their owner, so this returns nothing
+    unless a row's policy lets it through. A blocked read is not an error. */
+async function searchOwnedTable(table: "folders" | "sections", query: string): Promise<SearchHit[]> {
+  const db = client();
+  const q = cleanQuery(query);
+  let req = db.from(table).select("id,name,owner_id").order("order", { ascending: true }).limit(20);
+  if (q) req = req.ilike("name", `%${q}%`);
+  const { data, error } = await req;
+  if (error) return [];
+  const rows = (data ?? []) as Row[];
+  if (!rows.length) return [];
+  const owners = Array.from(new Set(rows.map((row) => str(row.owner_id))));
+  const { data: profs } = await db.from("public_profiles").select("id,username,name").in("id", owners);
+  const byId = new Map<string, Row>();
+  ((profs ?? []) as Row[]).forEach((row) => byId.set(str(row.id), row));
+  return rows.map((row) => {
+    const owner = byId.get(str(row.owner_id));
+    return {
+      id: str(row.id),
+      name: str(row.name),
+      username: owner ? str(owner.username) : "",
+      ownerName: owner ? str(owner.name) : "",
+    };
+  });
+}
+
+export async function searchFolders(query: string): Promise<SearchHit[]> {
+  return searchOwnedTable("folders", query);
+}
+
+export async function searchSections(query: string): Promise<SearchHit[]> {
+  return searchOwnedTable("sections", query);
+}
+
 export async function explore(
   query: string,
 ): Promise<{ people: PublicPerson[]; proofs: ExploreProof[] }> {

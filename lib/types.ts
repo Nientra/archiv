@@ -229,3 +229,12 @@ export const ACCENTS: Record<string, string> = {
   teal: "#3f9d8a",
   rust: "#e07a3f",
 };
+
+/** A folder or section that turned up in search. Folders are private by
+    default, so this is usually empty unless someone has shared one. */
+export interface SearchHit {
+  id: string;
+  name: string;
+  username: string;
+  ownerName: string;
+}

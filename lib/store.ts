@@ -12,6 +12,7 @@ import type {
   ProfileBundle,
   Proof,
   PublicPerson,
+  SearchHit,
   Section,
   SectionCard,
   Verification,
@@ -44,6 +45,14 @@ export async function explore(
   query: string,
 ): Promise<{ people: PublicPerson[]; proofs: ExploreProof[] }> {
   return live() ? sb.explore(query) : demo.explore(query);
+}
+
+export async function searchFolders(query: string): Promise<SearchHit[]> {
+  return live() ? sb.searchFolders(query) : [];
+}
+
+export async function searchSections(query: string): Promise<SearchHit[]> {
+  return live() ? sb.searchSections(query) : [];
 }
 
 export async function loadProof(
