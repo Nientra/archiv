@@ -286,6 +286,7 @@ export interface CardModel {
   strength?: string;
   username: string;
   initials: string;
+  links?: string[];
 }
 
 async function cardArt(profile: Profile) {
@@ -310,6 +311,7 @@ async function buildModel(props: ShareCardProps): Promise<CardModel> {
       strength: art.strength,
       username,
       initials: initialsOf(props.profile.name),
+      links: props.profile.links?.map((l) => l.label || l.url).filter(Boolean).slice(0, 4),
     };
   }
   if (props.kind === "proof") {
@@ -359,6 +361,7 @@ async function buildModel(props: ShareCardProps): Promise<CardModel> {
     strength: art.strength,
     username: props.username || props.profile.username || "subash",
     initials: initialsOf(props.profile.name),
+    links: props.profile.links?.map((l) => l.label || l.url).filter(Boolean).slice(0, 4),
   };
 }
 
@@ -1339,10 +1342,17 @@ function drawReceipt(ctx: CanvasRenderingContext2D, m: CardModel, t: CardTheme, 
     ctx.fillText(truncate(`GOAL: ${m.goal.title}`.toUpperCase(), 44), padX, y + 12);
     y += 40;
   }
+  if (m.links?.length) {
+    ctx.textAlign = "left";
+    ctx.fillStyle = t.muted;
+    ctx.font = `400 20px ${MONO}`;
+    ctx.fillText(truncate(`LINKS: ${m.links.join(" · ").toUpperCase()}`, 44), padX, y + 12);
+    y += 40;
+  }
 
   // The stub is pinned to the bottom of the sheet so a short card still
   // reads as one receipt instead of a half-empty page.
-  const stubTop = bottom - 336;
+  const stubTop = bottom - 320;
   ctx.strokeStyle = t.line;
   for (let dx = padX; dx < rightX; dx += 18) {
     ctx.beginPath();
@@ -1350,9 +1360,9 @@ function drawReceipt(ctx: CanvasRenderingContext2D, m: CardModel, t: CardTheme, 
     ctx.lineTo(dx + 10, stubTop);
     ctx.stroke();
   }
-  let sy = stubTop + 34;
+  let sy = stubTop + 28;
   if (qr) {
-    const size = 190;
+    const size = 176;
     const qx = x + w / 2 - size / 2;
     ctx.fillStyle = "#ffffff";
     roundRect(ctx, qx, sy, size, size, 8);
@@ -1379,11 +1389,6 @@ function drawReceipt(ctx: CanvasRenderingContext2D, m: CardModel, t: CardTheme, 
   ctx.font = `400 19px ${MONO}`;
   ctx.fillText(profileLink(m.username), x + w / 2, sy + 30);
 
-  ctx.fillStyle = t.accent;
-  ctx.font = `700 18px ${MONO}`;
-  setSpacing(ctx, 3);
-  ctx.fillText("THANK YOU FOR LOOKING", x + w / 2, bottom - 34);
-  setSpacing(ctx, 0);
 }
 
 // ---------------------------------------------------------------------------
