@@ -8,6 +8,7 @@ import { TopBar, ThemeToggle } from "@/components/Chrome";
 import { ImageControl } from "@/components/EditSheets";
 import { supabase } from "@/lib/supabase";
 import * as store from "@/lib/store";
+import { saveRecoveryEmail } from "@/lib/auth-client";
 import { useBundle, useSession } from "@/lib/useArchiv";
 import type { Profile, ThemeName } from "@/lib/types";
 
@@ -17,8 +18,8 @@ import type { Profile, ThemeName } from "@/lib/types";
  * Finishing lands on the person's own profile.
  */
 
-type StepId = "handle" | "photo" | "banner" | "background" | "theme";
-const ALL_STEPS: StepId[] = ["handle", "photo", "banner", "background", "theme"];
+type StepId = "handle" | "recovery" | "photo" | "banner" | "background" | "theme";
+const ALL_STEPS: StepId[] = ["handle", "recovery", "photo", "banner", "background", "theme"];
 const HANDLE = /^[a-z0-9_]{3,20}$/;
 
 const THEMES: [ThemeName, string][] = [
@@ -54,6 +55,8 @@ export default function OnboardingPage() {
   // A handle picked at sign-up (or an account that already had one) skips the
   // handle step: onboarding starts at the photo instead.
   const [usernameChosen, setUsernameChosen] = useState<boolean | null>(null);
+  const [needsRecovery, setNeedsRecovery] = useState<boolean | null>(null);
+  const [recoveryEmail, setRecoveryEmail] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -64,18 +67,32 @@ export default function OnboardingPage() {
     supabase.auth
       .getUser()
       .then(({ data }) => {
-        const meta = data.user?.user_metadata as { username_chosen?: boolean } | undefined;
-        if (alive) setUsernameChosen(Boolean(meta?.username_chosen));
+        const meta = data.user?.user_metadata as
+          | { username_chosen?: boolean; needs_recovery_email?: boolean; recovery_email?: string }
+          | undefined;
+        if (!alive) return;
+        setUsernameChosen(Boolean(meta?.username_chosen));
+        setNeedsRecovery(Boolean(meta?.needs_recovery_email));
+        setRecoveryEmail(meta?.recovery_email ?? "");
       })
-      .catch(() => alive && setUsernameChosen(false));
+      .catch(() => {
+        if (!alive) return;
+        setUsernameChosen(false);
+        setNeedsRecovery(false);
+      });
     return () => {
       alive = false;
     };
   }, []);
 
   const steps = useMemo<StepId[]>(
-    () => (usernameChosen ? ALL_STEPS.filter((s) => s !== "handle") : ALL_STEPS),
-    [usernameChosen],
+    () =>
+      ALL_STEPS.filter((s) => {
+        if (s === "handle") return !usernameChosen;
+        if (s === "recovery") return Boolean(needsRecovery);
+        return true;
+      }),
+    [usernameChosen, needsRecovery],
   );
 
   useEffect(() => {
@@ -155,6 +172,25 @@ export default function OnboardingPage() {
 
   async function next() {
     setError("");
+    if (steps[step] === "recovery") {
+      const value = recoveryEmail.trim().toLowerCase();
+      if (value && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+        setError("That email does not look right.");
+        return;
+      }
+      if (value) {
+        setSaving(true);
+        try {
+          await saveRecoveryEmail(value);
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "That email could not be saved.");
+          setSaving(false);
+          return;
+        } finally {
+          setSaving(false);
+        }
+      }
+    }
     if (steps[step] === "handle" && profile) {
       const value = handle.trim().toLowerCase();
       if (value && value !== profile.username) {
@@ -186,7 +222,7 @@ export default function OnboardingPage() {
     return { tone: "muted", text: "" };
   }, [handleState]);
 
-  if (loading || !profile || usernameChosen === null) {
+  if (loading || !profile || usernameChosen === null || needsRecovery === null) {
     return (
       <>
         <TopBar right={<ThemeToggle />} />
@@ -252,6 +288,27 @@ export default function OnboardingPage() {
                 style={{ color: handleHint.tone === "bad" ? "#a32d2d" : handleHint.tone === "good" ? "var(--sage-ink)" : "var(--muted-2)" }}
               >
                 {handleHint.text || `archiv-drab.vercel.app/u/${handle || profile.username}`}
+              </p>
+            </div>
+          )}
+
+          {current === "recovery" && (
+            <div>
+              <h1 className="serif text-[22px] font-semibold">Add a recovery email</h1>
+              <p className="mt-1 text-[12px]" style={{ color: "var(--muted)" }}>
+                Only used if you forget your password. It is never shown on your profile.
+              </p>
+              <input
+                className="mt-3 w-full rounded-xl border px-3 py-2 text-[13px] outline-none"
+                style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
+                type="email"
+                value={recoveryEmail}
+                onChange={(e) => setRecoveryEmail(e.target.value)}
+                placeholder="you@example.com"
+                autoComplete="email"
+              />
+              <p className="mt-1.5 text-[11px]" style={{ color: "var(--muted-2)" }}>
+                You can skip this, but a password reset then has nowhere to go.
               </p>
             </div>
           )}
@@ -385,7 +442,15 @@ export default function OnboardingPage() {
           <div className="mt-5 flex items-center gap-2">
             <button
               type="button"
-              onClick={() => (last ? finish() : setStep((s) => s + 1))}
+              onClick={() => {
+                // Skipping the recovery step stops the nag; the person can add
+                // an address later from the profile.
+                if (current === "recovery") {
+                  void supabase?.auth.updateUser({ data: { needs_recovery_email: false } }).catch(() => {});
+                }
+                if (last) void finish();
+                else setStep((s) => s + 1);
+              }}
               className="btn flex-1"
               disabled={saving}
             >

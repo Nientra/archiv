@@ -134,8 +134,12 @@ export default function HomePage() {
     supabase?.auth
       .getUser()
       .then(({ data }) => {
-        const meta = data.user?.user_metadata as { needs_onboarding?: boolean } | undefined;
-        if (alive && meta?.needs_onboarding) router.replace("/onboarding");
+        const meta = data.user?.user_metadata as
+          | { needs_onboarding?: boolean; needs_recovery_email?: boolean }
+          | undefined;
+        // A half-finished sign-up, or a username account with no recovery
+        // address yet, is asked once — skipping clears the nag.
+        if (alive && (meta?.needs_onboarding || meta?.needs_recovery_email)) router.replace("/onboarding");
       })
       .catch(() => {});
     return () => {

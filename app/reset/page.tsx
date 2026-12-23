@@ -34,28 +34,29 @@ export default function ResetPage() {
           <Mail size={22} style={{ color: "var(--accent)" }} />
           <h1 className="serif mt-3 text-2xl font-semibold">Reset your password</h1>
           <p className="mt-2 text-[12.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
-            We send a reset link to the address on your account. Open it on this device and you can set a new password.
+            Type your email, or your username if you signed up with one. We send the link to the address on your
+            account. Open it on this device and you can set a new password.
           </p>
 
           {done ? (
             <div className="mt-4 rounded-xl px-3 py-3 text-[12px] leading-relaxed" style={{ background: "var(--sage-bg)", color: "var(--sage-ink)" }}>
-              If that address has an account, a reset link is on its way.
+              If that account exists, a reset link is on its way to its email.
               <Link href="/signin" className="mt-3 block font-semibold" style={{ color: "var(--accent-deep)" }}>
                 Back to sign in
               </Link>
             </div>
           ) : (
             <form onSubmit={submit} className="mt-4">
-              <label className="label">Email</label>
+              <label className="label">Email or username</label>
               <input
                 className="mt-1.5 w-full rounded-xl border px-3 py-2 text-[13px] outline-none"
                 style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
-                type="email"
+                type="text"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                autoComplete="email"
+                placeholder="you@example.com or yourhandle"
+                autoComplete="username"
               />
               {error && (
                 <p className="mt-2 rounded-xl px-3 py-2 text-[12px]" style={{ background: "#fdecec", color: "#a32d2d" }}>

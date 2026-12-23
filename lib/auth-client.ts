@@ -55,16 +55,29 @@ export async function passwordSignIn(identifier: string, password: string): Prom
   if (error) throw new Error("Signed in, but the session did not stick. Try again.");
 }
 
-export async function createAccount(email: string, password: string): Promise<{ username: string }> {
-  return post<{ ok: boolean; username: string }>(
+export async function createAccount(
+  identity: { email?: string; username?: string },
+  password: string,
+): Promise<{ username: string; mode: "email" | "username" }> {
+  return post<{ ok: boolean; username: string; mode: "email" | "username" }>(
     "/api/auth/signup",
-    { email, password },
+    { ...identity, password },
     "Creating the account took too long. Try again.",
   );
 }
 
-export async function requestPasswordReset(email: string): Promise<void> {
-  await post("/api/auth/reset", { email }, "Sending the reset link took too long. Try again.");
+/** Save the address a username account resets its password to. */
+export async function saveRecoveryEmail(email: string): Promise<void> {
+  const { error } = await client().auth.updateUser({
+    data: { recovery_email: email.trim().toLowerCase(), needs_recovery_email: false },
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function requestPasswordReset(identifier: string): Promise<void> {
+  const value = identifier.trim();
+  const body = value.includes("@") ? { email: value } : { username: value };
+  await post("/api/auth/reset", body, "Sending the reset link took too long. Try again.");
 }
 
 export async function setNewPassword(password: string): Promise<void> {

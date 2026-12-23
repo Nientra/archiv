@@ -14,6 +14,10 @@ import { createAccount, passwordSignIn } from "@/lib/auth-client";
  */
 export default function SignUpPage() {
   const router = useRouter();
+  // Two ways in: an email, or a username with a recovery email collected in
+  // onboarding. Neither path sends a verification email.
+  const [mode, setMode] = useState<"email" | "username">("email");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -23,13 +27,19 @@ export default function SignUpPage() {
   const longEnough = password.length >= 8;
   const matches = password.length > 0 && password === confirm;
   const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
-  const canSubmit = emailOk && longEnough && matches && !busy;
+  const usernameOk = /^[a-z0-9_]{3,20}$/.test(username.trim());
+  const identityOk = mode === "email" ? emailOk : usernameOk;
+  const canSubmit = identityOk && longEnough && matches && !busy;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (!emailOk) {
+    if (mode === "email" && !emailOk) {
       setError("That email does not look right.");
+      return;
+    }
+    if (mode === "username" && !usernameOk) {
+      setError("Usernames are 3 to 20 letters, numbers or underscores.");
       return;
     }
     if (!longEnough) {
@@ -42,9 +52,12 @@ export default function SignUpPage() {
     }
     setBusy(true);
     try {
-      const clean = email.trim().toLowerCase();
-      await createAccount(clean, password);
-      await passwordSignIn(clean, password);
+      const identity =
+        mode === "email"
+          ? { email: email.trim().toLowerCase() }
+          : { username: username.trim().toLowerCase() };
+      const made = await createAccount(identity, password);
+      await passwordSignIn(identity.email ?? made.username, password);
       router.replace("/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the account.");
@@ -67,21 +80,62 @@ export default function SignUpPage() {
           <ShieldCheck size={22} style={{ color: "var(--accent)" }} />
           <h1 className="serif mt-3 text-2xl font-semibold">Create your Archiv</h1>
           <p className="mt-2 text-[12.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
-            An email and a password, and you are in. You pick your handle and your look on the next screen.
+            Pick whichever you would rather remember. No confirmation email — you are in as soon as you tap
+            create.
           </p>
 
           <form onSubmit={submit} className="mt-4">
-            <label className="label">Email</label>
-            <input
-              className="mt-1.5 w-full rounded-xl border px-3 py-2 text-[13px] outline-none"
-              style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              autoComplete="email"
-            />
+            <div className="mb-3 flex gap-2">
+              {(["email", "username"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMode(m)}
+                  className="flex-1 rounded-lg border py-1.5 text-[12px] font-semibold capitalize"
+                  style={{
+                    borderColor: mode === m ? "var(--accent)" : "var(--line)",
+                    background: mode === m ? "var(--accent)" : "var(--panel)",
+                    color: mode === m ? "#fff" : "var(--text)",
+                  }}
+                >
+                  {m === "email" ? "With email" : "With username"}
+                </button>
+              ))}
+            </div>
+            {mode === "email" ? (
+              <>
+                <label className="label">Email</label>
+                <input
+                  className="mt-1.5 w-full rounded-xl border px-3 py-2 text-[13px] outline-none"
+                  style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                />
+              </>
+            ) : (
+              <>
+                <label className="label">Username</label>
+                <input
+                  className="mt-1.5 w-full rounded-xl border px-3 py-2 text-[13px] outline-none"
+                  style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
+                  type="text"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
+                  placeholder="yourhandle"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+                <p className="mt-1 text-[11px]" style={{ color: "var(--muted-2)" }}>
+                  Your address will be /u/{username || "yourhandle"}. Onboarding asks for a recovery email.
+                </p>
+              </>
+            )}
             <label className="label mt-3 block">Password</label>
             <input
               className="mt-1.5 w-full rounded-xl border px-3 py-2 text-[13px] outline-none"

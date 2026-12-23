@@ -19,15 +19,24 @@ export async function POST(req: Request) {
   const email = (body.email ?? "").trim().toLowerCase();
   const requested = (body.username ?? "").trim().toLowerCase();
   const password = body.password ?? "";
+  // Two ways in: an email, or a username with a recovery email collected later
+  // during onboarding. A username-only account still needs an address for
+  // Supabase auth, so it gets an internal one that is never used to send.
+  const byUsername = Boolean(requested) && !email;
 
   if (tooManyAttempts(`signup|${clientKey(req)}`)) {
     return jsonError("Too many attempts. Try again in a few minutes.", 429);
   }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return jsonError("That email does not look right.", 400);
+  if (!byUsername && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return jsonError("That email does not look right.", 400);
+  }
   // The username is optional now: sign-up is email and password, and the
   // handle is picked on the onboarding screen. Without one we start from the
   // email's local part and let the person change it a moment later.
   if (requested && !USERNAME.test(requested)) {
+    return jsonError("Usernames are 3 to 20 letters, numbers or underscores.", 400);
+  }
+  if (byUsername && !USERNAME.test(requested)) {
     return jsonError("Usernames are 3 to 20 letters, numbers or underscores.", 400);
   }
   if (password.length < MIN_PASSWORD) {
@@ -43,8 +52,9 @@ export async function POST(req: Request) {
   }
 
   const started = Date.now();
+  const authEmail = byUsername ? `${requested}@users.archiv.invalid` : email;
   const { data: created, error } = await admin.auth.admin.createUser({
-    email,
+    email: authEmail,
     password,
     // No email-confirmation hop: the address is confirmed at creation, so the
     // person is signed in the moment they finish the form.
@@ -55,6 +65,10 @@ export async function POST(req: Request) {
       ...(requested ? { username: requested } : {}),
       username_chosen: Boolean(requested),
       needs_onboarding: true,
+      // A username sign-up has no real address on file yet: onboarding asks
+      // for one so a password reset has somewhere to go.
+      needs_recovery_email: byUsername,
+      ...(byUsername ? { account_mode: "username" } : { recovery_email: email }),
     },
   });
   console.log("signup createUser", { ms: Date.now() - started, status: error?.status ?? "ok" });
@@ -75,7 +89,7 @@ export async function POST(req: Request) {
   // The handle_new_user trigger has already made a profile from the email local
   // part, so rename it to the username this person chose. If the trigger is not
   // there (a fresh database), insert the row instead.
-  const username = requested || (await freeHandle(admin, email));
+  const username = requested || (await freeHandle(admin, email || "member@users.archiv.invalid"));
   const displayName = username.charAt(0).toUpperCase() + username.slice(1);
   const { data: renamed, error: renameError } = await admin
     .from("profiles")
@@ -103,7 +117,7 @@ export async function POST(req: Request) {
     }
   }
 
-  return Response.json({ ok: true, username });
+  return Response.json({ ok: true, username, mode: byUsername ? "username" : "email" });
 }
 
 /** A handle from the email's local part that no one has taken yet. */
