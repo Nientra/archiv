@@ -61,10 +61,14 @@ export async function getSessionInfo(): Promise<{
   };
 }
 
-export async function signInWithEmail(email: string): Promise<void> {
+export async function signInWithEmail(email: string, next?: string): Promise<void> {
+  // Carry the page that asked for the sign-in through the email link, so the
+  // person lands back where they were.
+  const back = next && next.startsWith("/") && !next.startsWith("//") ? next : "";
+  const redirect = `${window.location.origin}/auth/callback${back ? `?next=${encodeURIComponent(back)}` : ""}`;
   const { error } = await client().auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    options: { emailRedirectTo: redirect },
   });
   if (error) throw new Error(error.message);
 }

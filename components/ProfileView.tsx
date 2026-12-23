@@ -355,7 +355,11 @@ export function ProfileView({
                 You&rsquo;re viewing {profile.name || `@${profile.username}`}&rsquo;s public profile
               </span>
             </span>
-            <Link href="/signin" className="shrink-0 text-[11.5px] font-bold" style={{ color: "var(--accent-deep)" }}>
+            <Link
+              href={`/signin?next=${encodeURIComponent(`/u/${profile.username}`)}`}
+              className="shrink-0 text-[11.5px] font-bold"
+              style={{ color: "var(--accent-deep)" }}
+            >
               Sign in
             </Link>
           </div>
@@ -561,8 +565,16 @@ export function ProfileView({
                 <button
                   type="button"
                   className={`btn flex-1 ${isFollowing ? "" : "fill"}`}
-                  onClick={follow}
-                  disabled={followBusy || !viewerId}
+                  onClick={() => {
+                    // Signed out, the button is the way in: sign in, then come
+                    // straight back to this profile.
+                    if (!viewerId) {
+                      router.push(`/signin?next=${encodeURIComponent(`/u/${profile.username}`)}`);
+                      return;
+                    }
+                    void follow();
+                  }}
+                  disabled={followBusy}
                   title={viewerId ? undefined : "Sign in to follow"}
                 >
                   {followBusy ? <Loader2 size={15} className="animate-spin" /> : isFollowing ? <Check size={15} /> : <UserPlus size={15} />}

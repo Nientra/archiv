@@ -2,31 +2,62 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Check, Loader2, ShieldCheck, X } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
-import { createAccount } from "@/lib/auth-client";
+import { createAccount, passwordSignIn } from "@/lib/auth-client";
 
+/**
+ * Sign-up is one screen: email, password, confirm. No email-confirmation hop —
+ * the account is confirmed at creation, so a successful submit signs the person
+ * in and sends them to onboarding, where they pick their handle and look.
+ */
 export default function SignUpPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
-  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
   const [error, setError] = useState("");
+
+  const longEnough = password.length >= 8;
+  const matches = password.length > 0 && password === confirm;
+  const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
+  const canSubmit = emailOk && longEnough && matches && !busy;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError("");
+    if (!emailOk) {
+      setError("That email does not look right.");
+      return;
+    }
+    if (!longEnough) {
+      setError("Passwords need at least 8 characters.");
+      return;
+    }
+    if (!matches) {
+      setError("The two passwords do not match.");
+      return;
+    }
+    setBusy(true);
     try {
-      await createAccount(email.trim(), username.trim().toLowerCase(), password);
-      setDone(true);
+      const clean = email.trim().toLowerCase();
+      await createAccount(clean, password);
+      await passwordSignIn(clean, password);
+      router.replace("/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the account.");
-    } finally {
       setBusy(false);
     }
   }
+
+  const rule = (ok: boolean, label: string) => (
+    <span className="flex items-center gap-1.5" style={{ color: ok ? "var(--sage-ink)" : "var(--muted-2)" }}>
+      {ok ? <Check size={12} /> : <X size={12} />}
+      {label}
+    </span>
+  );
 
   return (
     <>
@@ -36,76 +67,65 @@ export default function SignUpPage() {
           <ShieldCheck size={22} style={{ color: "var(--accent)" }} />
           <h1 className="serif mt-3 text-2xl font-semibold">Create your Archiv</h1>
           <p className="mt-2 text-[12.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
-            Pick a username and a password. We send one email to confirm the address; after that you can sign in with
-            either your username or your email.
+            An email and a password, and you are in. You pick your handle and your look on the next screen.
           </p>
 
-          {done ? (
-            <div className="mt-4 rounded-xl px-3 py-3 text-[12px] leading-relaxed" style={{ background: "var(--sage-bg)", color: "var(--sage-ink)" }}>
-              If that address can be used, a confirmation link is on its way. Open it, then sign in with your username
-              and password.
-              <Link href="/signin" className="mt-3 block font-semibold" style={{ color: "var(--accent-deep)" }}>
-                Back to sign in
-              </Link>
+          <form onSubmit={submit} className="mt-4">
+            <label className="label">Email</label>
+            <input
+              className="mt-1.5 w-full rounded-xl border px-3 py-2 text-[13px] outline-none"
+              style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              autoComplete="email"
+            />
+            <label className="label mt-3 block">Password</label>
+            <input
+              className="mt-1.5 w-full rounded-xl border px-3 py-2 text-[13px] outline-none"
+              style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="At least 8 characters"
+              autoComplete="new-password"
+            />
+            <label className="label mt-3 block">Confirm password</label>
+            <input
+              className="mt-1.5 w-full rounded-xl border px-3 py-2 text-[13px] outline-none"
+              style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
+              type="password"
+              required
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              placeholder="Type it again"
+              autoComplete="new-password"
+            />
+
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px]">
+              {rule(longEnough, "At least 8 characters")}
+              {rule(matches, "Both passwords match")}
             </div>
-          ) : (
-            <form onSubmit={submit} className="mt-4">
-              <label className="label">Email</label>
-              <input
-                className="mt-1.5 w-full rounded-xl border px-3 py-2 text-[13px] outline-none"
-                style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                autoComplete="email"
-              />
-              <label className="label mt-3 block">Username</label>
-              <input
-                className="mt-1.5 w-full rounded-xl border px-3 py-2 text-[13px] outline-none"
-                style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
-                type="text"
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="mksubash"
-                autoComplete="username"
-                minLength={3}
-                maxLength={20}
-              />
-              <p className="mt-1 text-[11px]" style={{ color: "var(--muted-2)" }}>
-                3 to 20 letters, numbers or underscores. This is your profile address: /u/{username || "username"}
+
+            {error && (
+              <p className="mt-3 rounded-xl px-3 py-2 text-[12px]" style={{ background: "#fdecec", color: "#a32d2d" }}>
+                {error}
               </p>
-              <label className="label mt-3 block">Password</label>
-              <input
-                className="mt-1.5 w-full rounded-xl border px-3 py-2 text-[13px] outline-none"
-                style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 8 characters"
-                autoComplete="new-password"
-                minLength={8}
-              />
-              {error && (
-                <p className="mt-2 rounded-xl px-3 py-2 text-[12px]" style={{ background: "#fdecec", color: "#a32d2d" }}>
-                  {error}
-                </p>
-              )}
-              <button type="submit" className="btn fill mt-4 w-full" disabled={busy}>
-                {busy ? <Loader2 size={16} className="animate-spin" /> : null}
-                Create account
-              </button>
-              <p className="mt-3 text-[11.5px]" style={{ color: "var(--muted)" }}>
-                Already have one?{" "}
-                <Link href="/signin" className="font-semibold" style={{ color: "var(--accent-deep)" }}>
-                  Sign in
-                </Link>
-              </p>
-            </form>
-          )}
+            )}
+            <button type="submit" className="btn fill mt-4 w-full" disabled={!canSubmit}>
+              {busy ? <Loader2 size={16} className="animate-spin" /> : null}
+              {busy ? "Creating your account…" : "Create account"}
+            </button>
+            <p className="mt-3 text-[11.5px]" style={{ color: "var(--muted)" }}>
+              Already have one?{" "}
+              <Link href="/signin" className="font-semibold" style={{ color: "var(--accent-deep)" }}>
+                Sign in
+              </Link>
+            </p>
+          </form>
         </div>
       </div>
     </>

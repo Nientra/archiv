@@ -17,7 +17,7 @@ export default function AddPage() {
         <TopBar right={<ThemeToggle />} />
         <div className="mx-4 mt-8 text-center">
           <p className="serif text-xl font-semibold">Sign in to add a proof</p>
-          <Link href="/signin" className="btn fill mt-4">
+          <Link href="/signin?next=%2Fadd" className="btn fill mt-4">
             Sign in
           </Link>
         </div>

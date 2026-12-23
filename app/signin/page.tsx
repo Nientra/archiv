@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2, Mail, ShieldCheck, User } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
@@ -18,7 +18,18 @@ export default function SignInPage() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  // ?next=/u/name — the page that sent someone here. Only same-site paths.
+  const [next, setNext] = useState<string | null>(null);
   const demo = backendName() === "demo";
+
+  useEffect(() => {
+    try {
+      const raw = new URLSearchParams(window.location.search).get("next");
+      setNext(raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : null);
+    } catch {
+      setNext(null);
+    }
+  }, []);
 
   async function submitPassword(e: React.FormEvent) {
     e.preventDefault();
@@ -26,7 +37,7 @@ export default function SignInPage() {
     setError("");
     try {
       await passwordSignIn(identifier.trim(), password);
-      window.location.href = "/";
+      window.location.href = next ?? "/";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Wrong username or password.");
       setBusy(false);
@@ -38,7 +49,7 @@ export default function SignInPage() {
     setBusy(true);
     setError("");
     try {
-      await signInWithEmail(email.trim());
+      await signInWithEmail(email.trim(), next ?? undefined);
       setSent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the link.");
@@ -49,7 +60,7 @@ export default function SignInPage() {
 
   return (
     <>
-      <TopBar back="/" title="Sign in" right={<ThemeToggle />} />
+      <TopBar back={next ?? "/"} title={next ? "Back" : "Home"} right={<ThemeToggle />} />
       <div className="mx-auto mt-6 max-w-[560px] px-4">
         <div className="card p-5">
           <ShieldCheck size={22} style={{ color: "var(--accent)" }} />

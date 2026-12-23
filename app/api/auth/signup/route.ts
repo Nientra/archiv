@@ -17,14 +17,17 @@ export async function POST(req: Request) {
     password?: string;
   };
   const email = (body.email ?? "").trim().toLowerCase();
-  const username = (body.username ?? "").trim().toLowerCase();
+  const requested = (body.username ?? "").trim().toLowerCase();
   const password = body.password ?? "";
 
   if (tooManyAttempts(`signup|${clientKey(req)}`)) {
     return jsonError("Too many attempts. Try again in a few minutes.", 429);
   }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return jsonError("That email does not look right.", 400);
-  if (!USERNAME.test(username)) {
+  // The username is optional now: sign-up is email and password, and the
+  // handle is picked on the onboarding screen. Without one we start from the
+  // email's local part and let the person change it a moment later.
+  if (requested && !USERNAME.test(requested)) {
     return jsonError("Usernames are 3 to 20 letters, numbers or underscores.", 400);
   }
   if (password.length < MIN_PASSWORD) {
@@ -34,15 +37,21 @@ export async function POST(req: Request) {
   const admin = adminClient();
   if (!admin) return jsonError("Accounts are not set up on this site.", 503);
 
-  const { data: taken } = await admin.from("profiles").select("id").ilike("username", username).maybeSingle();
-  if (taken) return jsonError("That username is taken.", 409);
+  if (requested) {
+    const { data: taken } = await admin.from("profiles").select("id").ilike("username", requested).maybeSingle();
+    if (taken) return jsonError("That username is taken.", 409);
+  }
 
   const started = Date.now();
   const { data: created, error } = await admin.auth.admin.createUser({
     email,
     password,
-    email_confirm: false,
-    user_metadata: { username },
+    // No email-confirmation hop: the address is confirmed at creation, so the
+    // person is signed in the moment they finish the form.
+    email_confirm: true,
+    // needs_onboarding keeps a half-finished sign-up honest: whoever drops out
+    // before picking a handle is sent back into onboarding next time.
+    user_metadata: { ...(requested ? { username: requested } : {}), needs_onboarding: true },
   });
   console.log("signup createUser", { ms: Date.now() - started, status: error?.status ?? "ok" });
 
@@ -62,6 +71,7 @@ export async function POST(req: Request) {
   // The handle_new_user trigger has already made a profile from the email local
   // part, so rename it to the username this person chose. If the trigger is not
   // there (a fresh database), insert the row instead.
+  const username = requested || (await freeHandle(admin, email));
   const displayName = username.charAt(0).toUpperCase() + username.slice(1);
   const { data: renamed, error: renameError } = await admin
     .from("profiles")
@@ -89,5 +99,25 @@ export async function POST(req: Request) {
     }
   }
 
-  return Response.json({ ok: true, needsConfirmation: true });
+  return Response.json({ ok: true, username });
+}
+
+/** A handle from the email's local part that no one has taken yet. */
+async function freeHandle(
+  admin: NonNullable<ReturnType<typeof adminClient>>,
+  email: string,
+): Promise<string> {
+  const base =
+    email
+      .split("@")[0]
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, "")
+      .slice(0, 16) || "member";
+  const stem = base.length >= 3 ? base : `${base}_archiv`.slice(0, 20);
+  for (let i = 0; i < 25; i += 1) {
+    const candidate = i === 0 ? stem : `${stem}${i}`.slice(0, 20);
+    const { data } = await admin.from("profiles").select("id").ilike("username", candidate).maybeSingle();
+    if (!data) return candidate;
+  }
+  return `${stem.slice(0, 12)}${Date.now().toString().slice(-6)}`.slice(0, 20);
 }

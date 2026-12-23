@@ -32,7 +32,7 @@ const BACKGROUND_PRESETS = [
 ] as const;
 
 /** Pick → crop → upload → save one image slot (avatar, banner, background). */
-function ImageControl({
+export function ImageControl({
   profile,
   kind,
   current,

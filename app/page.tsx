@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { ArrowRight, FolderOpen, Loader2, LogIn, Share2, ShieldCheck } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
 import { backendName } from "@/lib/store";
+import { supabase } from "@/lib/supabase";
 import { useBundle, useSession } from "@/lib/useArchiv";
 import type { ProfileBundle } from "@/lib/types";
 
@@ -120,6 +123,25 @@ function LandingPage({
 
 export default function HomePage() {
   const session = useSession();
+  const router = useRouter();
+
+  // A sign-up that stopped before the handle was picked comes back here signed
+  // in. Send them into onboarding rather than to a profile with a placeholder
+  // name.
+  useEffect(() => {
+    if (!session.userId) return;
+    let alive = true;
+    supabase?.auth
+      .getUser()
+      .then(({ data }) => {
+        const meta = data.user?.user_metadata as { needs_onboarding?: boolean } | undefined;
+        if (alive && meta?.needs_onboarding) router.replace("/onboarding");
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [session.userId, router]);
   const { bundle, loading, error, refresh } = useBundle(
     null,
     session.userId,

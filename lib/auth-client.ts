@@ -55,11 +55,11 @@ export async function passwordSignIn(identifier: string, password: string): Prom
   if (error) throw new Error("Signed in, but the session did not stick. Try again.");
 }
 
-export async function createAccount(email: string, username: string, password: string): Promise<void> {
-  await post(
+export async function createAccount(email: string, password: string): Promise<{ username: string }> {
+  return post<{ ok: boolean; username: string }>(
     "/api/auth/signup",
-    { email, username, password },
-    "The server took too long. If your address is right, check its inbox for a confirmation link, then sign in.",
+    { email, password },
+    "Creating the account took too long. Try again.",
   );
 }
 
