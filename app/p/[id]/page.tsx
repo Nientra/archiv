@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Bookmark, Check, ChevronDown, Globe, Heart, Loader2, Lock, MessageCircle, MoreHorizontal, Pin, Share2, Trash2 } from "lucide-react";
+import { ArrowLeft, Bookmark, Check, ChevronDown, Globe, Heart, Loader2, Lock, MessageCircle, MoreHorizontal, Pencil, Pin, Share2, Trash2 } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
 import { VerificationBadge } from "@/components/Badge";
 import ShareCardButton from "@/components/ShareCardButton";
@@ -39,6 +39,8 @@ export default function ProofPage() {
   // reads like a social post until the owner asks for it.
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
 
   const id = params.id ?? "";
   const photos = data ? (data.proof.photos.length > 0 ? data.proof.photos : data.proof.photoUrl ? [data.proof.photoUrl] : []) : [];
@@ -285,8 +287,56 @@ export default function ProofPage() {
           </button>
         </div>
 
-        {/* caption */}
-        <h1 className="serif mt-3 text-[24px] font-semibold leading-[1.22]">{proof.title}</h1>
+        {/* caption — the owner can rename a proof in place from the ••• menu;
+            a title typed by accident (a certificate number, a pasted ID) should
+            not need a delete and re-post to fix. */}
+        {editingTitle ? (
+          <div className="mt-3">
+            <input
+              autoFocus
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  const t = titleDraft.trim();
+                  if (!t) return;
+                  setEditingTitle(false);
+                  void act("title", () => store.updateProof(proof.id, { title: t }));
+                }
+                if (e.key === "Escape") setEditingTitle(false);
+              }}
+              aria-label="Proof title"
+              className="serif w-full rounded-xl border px-3 py-2 text-[20px] font-semibold leading-[1.3]"
+              style={{ borderColor: "var(--line-2)", background: "var(--surface)", color: "var(--text)" }}
+            />
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                className="rounded-full px-4 py-1.5 text-[12.5px] font-semibold"
+                style={{ background: "var(--accent)", color: "var(--on-accent)" }}
+                disabled={busy === "title" || !titleDraft.trim()}
+                onClick={() => {
+                  const t = titleDraft.trim();
+                  if (!t) return;
+                  setEditingTitle(false);
+                  void act("title", () => store.updateProof(proof.id, { title: t }));
+                }}
+              >
+                {busy === "title" ? "Saving…" : "Save title"}
+              </button>
+              <button
+                type="button"
+                className="rounded-full px-4 py-1.5 text-[12.5px] font-semibold"
+                style={{ color: "var(--muted)" }}
+                onClick={() => setEditingTitle(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <h1 className="serif mt-3 text-[24px] font-semibold leading-[1.22]">{proof.title}</h1>
+        )}
 
         {proof.description && (
           <p className="mt-2 text-[13px] leading-[1.62]" style={{ color: "var(--text-soft)" }}>
@@ -418,6 +468,18 @@ export default function ProofPage() {
                   className="card absolute right-0 top-11 z-50 w-52 overflow-hidden p-1"
                   style={{ boxShadow: "0 12px 28px rgba(60,40,20,0.16)" }}
                 >
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[12.5px] font-semibold"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setTitleDraft(proof.title);
+                      setEditingTitle(true);
+                    }}
+                  >
+                    <Pencil size={14} />
+                    Edit title
+                  </button>
                   <button
                     type="button"
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[12.5px] font-semibold"
