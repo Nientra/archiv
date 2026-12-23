@@ -1161,3 +1161,16 @@ html.dark .profile-page[data-has-bg="true"] .name-block {
   font-weight: 700;
 }
 .profile-page[data-has-bg="true"] .day-pill .dn { font-weight: 800; }
+
+/* Solid white section boxes over a photo: every text block on the profile —
+   Skills, Certificates, any section added later, Pinned, Days, the empty
+   state — sits on white so dark text reads against a bright cloud. The
+   folders, cards and posts inside a section sit on that same white. The
+   photo stays the star everywhere else, and only while a background photo
+   is set. */
+.profile-page[data-has-bg="true"] .section-box {
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 14px 0 12px;
+  box-shadow: 0 2px 14px rgba(60, 40, 20, 0.10);
+}
