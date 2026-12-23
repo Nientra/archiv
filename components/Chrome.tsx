@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BookOpenText, CalendarDays, ChevronLeft, Compass, LogIn, Moon, Plus, Sun } from "lucide-react";
+import { BookOpenText, CalendarDays, ChevronLeft, Compass, LogIn, Moon, Plus, Search, Sun } from "lucide-react";
 import { useSession } from "@/lib/useArchiv";
 import { initials } from "@/lib/format";
 
@@ -118,7 +118,17 @@ export function TopBar({
         )}
       </div>
       <div className="flex items-center gap-2">
-        {right}
+        {/* Search belongs to the app, not to one page: every route gets it. */}
+        <Link
+          href="/search"
+          className="topbar-icon"
+          aria-label="Search"
+          title="Search"
+          style={{ borderColor: "var(--line-2)", color: "var(--muted)", background: "var(--panel)" }}
+        >
+          <Search size={15} />
+        </Link>
+        {right ?? <ThemeToggle />}
         <AvatarLink />
       </div>
     </header>

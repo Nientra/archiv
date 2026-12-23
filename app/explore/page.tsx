@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { Search } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
 import { buildFeed, FeedCard } from "@/components/FeedCard";
 import * as store from "@/lib/store";
@@ -53,20 +51,7 @@ export default function ExplorePage() {
   return (
     <>
       <TopBar
-        right={
-          <>
-            <Link
-              href="/search"
-              aria-label="Search"
-              title="Search"
-              className="topbar-icon"
-              style={{ borderColor: "var(--line-2)", color: "var(--muted)", background: "var(--panel)" }}
-            >
-              <Search size={15} />
-            </Link>
-            <ThemeToggle />
-          </>
-        }
+        right={<ThemeToggle />}
       />
 
       <div className="px-4 pt-4">
