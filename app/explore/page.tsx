@@ -238,11 +238,13 @@ export default function ExplorePage() {
               <p className="text-[12.5px] font-semibold">
                 {searching ? "Nothing matches that" : loading ? "Loading…" : "No public proofs yet"}
               </p>
-              <p className="mt-1 text-[11.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
-                {searching
-                  ? "Try another word, or close the search."
-                  : "Proofs land here when someone makes one public. Nothing is missing."}
-              </p>
+              {(!loading || searching) && (
+                <p className="mt-1 text-[11.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
+                  {searching
+                    ? "Try another word, or close the search."
+                    : "Proofs land here when someone makes one public. Nothing is missing."}
+                </p>
+              )}
             </div>
           ) : (
             <div className="feed">
