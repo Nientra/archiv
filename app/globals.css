@@ -1162,15 +1162,27 @@ html.dark .profile-page[data-has-bg="true"] .name-block {
 }
 .profile-page[data-has-bg="true"] .day-pill .dn { font-weight: 800; }
 
-/* Solid white section boxes over a photo: every text block on the profile —
-   Skills, Certificates, any section added later, Pinned, Days, the empty
-   state — sits on white so dark text reads against a bright cloud. The
-   folders, cards and posts inside a section sit on that same white. The
-   photo stays the star everywhere else, and only while a background photo
-   is set. */
-.profile-page[data-has-bg="true"] .section-box {
+/* White behind the text only, never a full-width box: each heading, count,
+   link, pill, button and card carries its own white backing sized to the
+   text it holds, so the photo shows between the elements. */
+.profile-page[data-has-bg="true"] .row-head h2 {
   background: #ffffff;
-  border-radius: 18px;
-  padding: 14px 0 12px;
-  box-shadow: 0 2px 14px rgba(60, 40, 20, 0.10);
+  border-radius: 12px;
+  padding: 4px 10px;
+}
+.profile-page[data-has-bg="true"] .row-head .count,
+.profile-page[data-has-bg="true"] .row-head .head-link {
+  background: #ffffff;
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+.profile-page[data-has-bg="true"] .head-add {
+  background: #ffffff;
+}
+.profile-page[data-has-bg="true"] .card,
+.profile-page[data-has-bg="true"] .day-pill,
+.profile-page[data-has-bg="true"] .chip,
+.profile-page[data-has-bg="true"] .chip.add,
+.profile-page[data-has-bg="true"] .glass.border-dashed {
+  background: #ffffff;
 }

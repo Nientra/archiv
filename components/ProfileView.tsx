@@ -623,7 +623,7 @@ export function ProfileView({
         {/* Nothing public yet: say so plainly instead of leaving a gap where
             the pinned proofs would be. */}
         {!isOwner && proofs.length === 0 && (
-          <section className="px-4 section-box">
+          <section className="px-4">
             <div
               className="glass rounded-2xl border border-dashed px-4 py-3 text-center"
               style={{ borderColor: "color-mix(in srgb, #dfc5a6 80%, transparent)" }}
@@ -639,7 +639,7 @@ export function ProfileView({
 
         {/* --------------------------------------------------------- pinned */}
         {pinned.length > 0 && (
-          <section className="section-box">
+          <section>
             <div className="row-head">
               <h2>Pinned — best proofs</h2>
               <span className="count">{pinned.length} pinned</span>
@@ -661,7 +661,7 @@ export function ProfileView({
         )}
 
         {/* --------------------------------------------------------- skills */}
-        <section className="section-box">
+        <section>
           <div className="row-head">
             <h2>Skills</h2>
             <span className="flex items-center gap-2">
@@ -713,7 +713,7 @@ export function ProfileView({
               .length + sectionCards.length;
           const verifiedCards = sectionCards.filter((c) => c.verification.status === "verified").length;
           return (
-            <section key={section.id} className="profile-section section-box">
+            <section key={section.id} className="profile-section">
               <div className="row-head">
                 <h2 className="flex items-center gap-2">
                   {section.title}
@@ -795,7 +795,7 @@ export function ProfileView({
         )}
 
         {/* ----------------------------------------------------------- days */}
-        <section className="profile-section section-box">
+        <section className="profile-section">
           <div className="row-head">
             <h2>Days</h2>
             <Link href="/days" className="head-link">
