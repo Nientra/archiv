@@ -43,8 +43,9 @@ export async function loadBundleByUser(userId: string): Promise<ProfileBundle | 
 
 export async function explore(
   query: string,
+  limit?: number,
 ): Promise<{ people: PublicPerson[]; proofs: ExploreProof[] }> {
-  return live() ? sb.explore(query) : demo.explore(query);
+  return live() ? sb.explore(query, limit) : demo.explore(query);
 }
 
 export async function searchFolders(query: string): Promise<SearchHit[]> {

@@ -8,16 +8,22 @@ import { buildFeed, FeedCard } from "@/components/FeedCard";
 import * as store from "@/lib/store";
 import type { ExploreProof, PublicPerson } from "@/lib/types";
 
+const PAGE = 24;
+
 export default function ExplorePage() {
   const [people, setPeople] = useState<PublicPerson[]>([]);
   const [proofs, setProofs] = useState<ExploreProof[]>([]);
+  const [limit, setLimit] = useState(PAGE);
   const [loading, setLoading] = useState(true);
+  const [more, setMore] = useState(false);
   const [error, setError] = useState("");
 
+  // The feed asks for one page at a time instead of the whole table, and only
+  // re-fetches when "Load more" raises the page size.
   useEffect(() => {
     let alive = true;
     store
-      .explore("")
+      .explore("", limit)
       .then((result) => {
         if (!alive) return;
         setPeople(result.people);
@@ -28,12 +34,14 @@ export default function ExplorePage() {
         if (alive) setError(e instanceof Error ? e.message : "Could not load the feed.");
       })
       .finally(() => {
-        if (alive) setLoading(false);
+        if (!alive) return;
+        setLoading(false);
+        setMore(false);
       });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [limit]);
 
   const feed = useMemo(() => buildFeed(proofs), [proofs]);
   const faces = useMemo(() => {
@@ -74,24 +82,44 @@ export default function ExplorePage() {
         )}
 
         <section className="mt-4 pb-6">
-          {feed.length === 0 ? (
+          {loading && feed.length === 0 ? (
+            <div className="feed">
+              <div className="skeleton skeleton-card tall" />
+              <div className="skeleton skeleton-card tall" />
+              <div className="skeleton skeleton-card" />
+            </div>
+          ) : feed.length === 0 ? (
             <div
               className="rounded-2xl border border-dashed px-4 py-5 text-center"
               style={{ borderColor: "#dfc5a6", background: "color-mix(in srgb, var(--panel) 88%, transparent)" }}
             >
-              <p className="text-[12.5px] font-semibold">{loading ? "Loading…" : "No public proofs yet"}</p>
-              {!loading && (
-                <p className="mt-1 text-[11.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
-                  Proofs land here when someone makes one public. Nothing is missing.
-                </p>
-              )}
+              <p className="text-[12.5px] font-semibold">No public proofs yet</p>
+              <p className="mt-1 text-[11.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
+                Proofs land here when someone makes one public. Nothing is missing.
+              </p>
             </div>
           ) : (
-            <div className="feed">
-              {feed.map((item) => (
-                <FeedCard key={item.proof.id} item={item} avatar={faces.get(item.proof.ownerUsername)} />
-              ))}
-            </div>
+            <>
+              <div className="feed">
+                {feed.map((item) => (
+                  <FeedCard key={item.proof.id} item={item} avatar={faces.get(item.proof.ownerUsername)} />
+                ))}
+              </div>
+              {proofs.length >= limit && (
+                <button
+                  type="button"
+                  className="show-all"
+                  disabled={more}
+                  onClick={() => {
+                    setMore(true);
+                    setLoading(true);
+                    setLimit((n) => n + PAGE);
+                  }}
+                >
+                  {more ? "Loading…" : "Load more"}
+                </button>
+              )}
+            </>
           )}
         </section>
       </div>

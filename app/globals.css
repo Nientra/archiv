@@ -1361,3 +1361,60 @@ html.dark .profile-page[data-has-bg="true"] .name-block {
   margin-top: 8px; padding: 9px 11px; border-radius: 12px;
   border: 1px solid var(--line); font-size: 11.5px; color: var(--muted);
 }
+
+/* ------------------------------------------------------- press and progress */
+/* A tap has to land instantly. Every control dips under the finger, and the
+   top bar starts moving on the same frame as the click. */
+a, button, [role="button"], .chip, .feed-card, .person-card, .search-person,
+.tab, .tab-add, .topbar-avatar, .topbar-icon, .discover-card {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform 90ms ease, opacity 90ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+a:active, button:active, [role="button"]:active, .chip:active,
+.feed-card:active, .person-card:active, .search-person:active, .discover-card:active {
+  transform: scale(0.972);
+  opacity: 0.88;
+}
+button:disabled, .btn:disabled, a[aria-disabled="true"] {
+  opacity: 0.55; cursor: progress;
+}
+@media (prefers-reduced-motion: reduce) {
+  a, button, .chip, .feed-card, .person-card, .search-person { transition: none; }
+  a:active, button:active, .chip:active, .feed-card:active { transform: none; opacity: 0.75; }
+}
+
+.route-bar {
+  position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 60;
+  pointer-events: none; opacity: 0; transition: opacity 160ms ease;
+}
+.route-bar.on { opacity: 1; }
+.route-bar.done { opacity: 0; }
+.route-bar span {
+  display: block; height: 100%; width: 40%;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--accent-deep));
+  border-radius: 0 2px 2px 0;
+}
+.route-bar.on span { animation: route-slide 1.1s ease-in-out infinite; }
+.route-bar.done span { animation: none; width: 100%; }
+@keyframes route-slide {
+  0% { margin-left: -40%; }
+  100% { margin-left: 100%; }
+}
+
+/* Skeletons: the shape of what is coming, so waiting has a place to sit. */
+.skeleton {
+  border-radius: 16px; border: 1px solid var(--line);
+  background: linear-gradient(100deg,
+    color-mix(in srgb, var(--panel) 92%, transparent) 20%,
+    color-mix(in srgb, var(--peach) 55%, transparent) 40%,
+    color-mix(in srgb, var(--panel) 92%, transparent) 60%);
+  background-size: 220% 100%;
+  animation: skeleton-sweep 1.25s ease-in-out infinite;
+}
+@keyframes skeleton-sweep {
+  0% { background-position: 130% 0; }
+  100% { background-position: -30% 0; }
+}
+.skeleton-card { height: 132px; }
+.skeleton-card.tall { height: 300px; }

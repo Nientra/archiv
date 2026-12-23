@@ -797,15 +797,20 @@ export async function searchSections(query: string): Promise<SearchHit[]> {
 
 export async function explore(
   query: string,
+  limit?: number,
 ): Promise<{ people: PublicPerson[]; proofs: ExploreProof[] }> {
   const db = client();
   const q = cleanQuery(query);
+  // Every avatar is a signed URL, so each person costs a round trip. A dozen
+  // is enough for a feed header; the search page asks for its own results.
+  const peopleLimit = q ? 20 : 12;
+  const proofLimit = Math.min(Math.max(limit ?? 24, 12), 96);
 
   let peopleQuery = db
     .from("public_profiles")
     .select("id,username,name,bio,location,avatar_url")
     .order("username", { ascending: true })
-    .limit(60);
+    .limit(peopleLimit);
   if (q) peopleQuery = peopleQuery.or(`name.ilike.%${q}%,username.ilike.%${q}%`);
 
   let proofQuery = db
@@ -813,7 +818,7 @@ export async function explore(
     .select("id,owner_id,title,description,photo_url,photos,date,verification,visibility")
     .eq("visibility", "public")
     .order("date", { ascending: false })
-    .limit(48);
+    .limit(proofLimit);
   if (q) proofQuery = proofQuery.or(`title.ilike.%${q}%,description.ilike.%${q}%`);
 
   const [peopleRes, proofRes] = await Promise.all([peopleQuery, proofQuery]);

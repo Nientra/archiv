@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { TabBar } from "@/components/Chrome";
+import RouteProgress from "@/components/RouteProgress";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://archiv-drab.vercel.app"),
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <div className="paper min-h-screen">
+          <RouteProgress />
           <div className="grain" aria-hidden />
           <div className="shell">{children}</div>
           <TabBar />
