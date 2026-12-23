@@ -282,9 +282,24 @@ async function attachProfileAssetUrls(profile: Profile): Promise<void> {
 /** Upload a profile image (avatar, banner or background) into the user's folder. */
 export async function uploadProfileImage(userId: string, blob: Blob, kind: "avatar" | "banner" | "background"): Promise<string> {
   const db = client();
+  // A fresh filename every time is what makes the new photo visible: the URL
+  // changes, so neither the browser nor the CDN can answer with the old bytes.
   const path = `${userId}/${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
   const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
   if (error) throw new Error(`Upload failed: ${error.message}`);
+
+  // …and the photo it replaces is deleted, so one file of each kind is left
+  // behind instead of a growing pile of old ones.
+  try {
+    const { data } = await db.storage.from(BUCKET).list(userId, { limit: 200 });
+    const stale = (data ?? [])
+      .map((entry) => entry.name)
+      .filter((name) => name.startsWith(`${kind}-`) && `${userId}/${name}` !== path)
+      .map((name) => `${userId}/${name}`);
+    if (stale.length) await db.storage.from(BUCKET).remove(stale);
+  } catch {
+    /* cleanup is best effort; the new photo is already saved */
+  }
   return path;
 }
 

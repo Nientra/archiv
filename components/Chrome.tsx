@@ -17,7 +17,15 @@ const AVATAR_EVENT = "archiv-avatar";
 
 export function rememberOwnerAvatar(name: string, url: string | null, username?: string): void {
   try {
-    window.localStorage.setItem(AVATAR_KEY, JSON.stringify({ name, url, username }));
+    const prev = window.localStorage.getItem(AVATAR_KEY);
+    // The same signed URL means the same photo, so nothing re-renders. A new
+    // photo comes back as a new URL and is written straight through.
+    if (prev && url) {
+      const before = JSON.parse(prev) as { url?: string | null };
+      if (before.url === url) return;
+    }
+    const versioned = url ? `${url}${url.includes("?") ? "&" : "?"}v=${Date.now()}` : null;
+    window.localStorage.setItem(AVATAR_KEY, JSON.stringify({ name, url: versioned, username }));
     window.dispatchEvent(new Event(AVATAR_EVENT));
   } catch {
     /* private mode — the initials fallback still works */
