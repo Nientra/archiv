@@ -692,25 +692,43 @@ export async function loadProofById(
 
 // ---------------------------------------------------------------- follows
 
+/**
+ * The profile row a follow points at. The page reads profiles through the
+ * public_profiles view, and the base table's select policy can be narrower
+ * than that view, so a stranger's follow lookup against `profiles` came back
+ * empty and was reported as "that profile does not exist". Look through the
+ * same view the page renders from, then fall back to the table.
+ */
+async function profileIdForUsername(username: string): Promise<string | null> {
+  const db = client();
+  const clean = (username ?? "").trim().toLowerCase();
+  if (!clean) return null;
+  const viaView = await db.from("public_profiles").select("id").eq("username", clean).limit(1);
+  const fromView = (viaView.data as { id?: string }[] | null)?.[0]?.id;
+  if (fromView) return fromView;
+  const viaTable = await db.from("profiles").select("id").ilike("username", clean).limit(1);
+  return (viaTable.data as { id?: string }[] | null)?.[0]?.id ?? null;
+}
+
 export async function isFollowing(viewerId: string | null, username: string): Promise<boolean> {
   if (!viewerId) return false;
-  const db = client();
-  const { data: target } = await db.from("profiles").select("id").eq("username", username).maybeSingle();
-  if (!target) return false;
-  const { data } = await db
+  const targetId = await profileIdForUsername(username);
+  if (!targetId) return false;
+  const { data } = await client()
     .from("follows")
     .select("follower_id")
     .eq("follower_id", viewerId)
-    .eq("following_id", (target as { id: string }).id)
+    .eq("following_id", targetId)
     .maybeSingle();
   return Boolean(data);
 }
 
 export async function toggleFollow(viewerId: string, username: string): Promise<boolean> {
   const db = client();
-  const { data: target } = await db.from("profiles").select("id").eq("username", username).maybeSingle();
-  if (!target) throw new Error("That profile does not exist.");
-  const followingId = (target as { id: string }).id;
+  const followingId = await profileIdForUsername(username);
+  if (!followingId) throw new Error("Could not follow just now. Try again.");
+  if (followingId === viewerId) return false;
+
   const already = await isFollowing(viewerId, username);
   if (already) {
     const { error } = await db
@@ -718,13 +736,16 @@ export async function toggleFollow(viewerId: string, username: string): Promise<
       .delete()
       .eq("follower_id", viewerId)
       .eq("following_id", followingId);
-    if (error) throw new Error(error.message);
+    if (error) throw new Error("Could not unfollow just now. Try again.");
     return false;
   }
-  const { error } = await db
-    .from("follows")
-    .insert({ follower_id: viewerId, following_id: followingId });
-  if (error) throw new Error(error.message);
+
+  const { error } = await db.from("follows").insert({ follower_id: viewerId, following_id: followingId });
+  if (error) {
+    // A repeat tap can race the first insert; that is not a failure.
+    if (error.code === "23505") return true;
+    throw new Error("Could not follow just now. Try again.");
+  }
   return true;
 }
 
