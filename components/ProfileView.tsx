@@ -785,7 +785,7 @@ export function ProfileView({
             <button
               type="button"
               onClick={() => setSheet({ kind: "section" })}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed py-3 text-[12px] font-medium"
+              className="add-section-btn flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed py-3 text-[12px] font-medium"
               style={{ borderColor: "#dfc5a6", color: "var(--muted)" }}
             >
               <Plus size={14} style={{ color: "var(--accent)" }} />

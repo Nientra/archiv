@@ -1186,3 +1186,17 @@ html.dark .profile-page[data-has-bg="true"] .name-block {
 .profile-page[data-has-bg="true"] .glass.border-dashed {
   background: #ffffff;
 }
+
+/* The last transparent bits the screenshot circled: the two round header
+   buttons, the bio line and the dashed Add-section button get the same
+   text-width white backing. */
+.profile-page[data-has-bg="true"] .head-btn,
+.profile-page[data-has-bg="true"] .add-section-btn {
+  background: #ffffff;
+}
+.profile-page[data-has-bg="true"] .profile-bio {
+  display: inline-block;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 4px 10px;
+}
