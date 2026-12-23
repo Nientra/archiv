@@ -1418,3 +1418,13 @@ button:disabled, .btn:disabled, a[aria-disabled="true"] {
 }
 .skeleton-card { height: 132px; }
 .skeleton-card.tall { height: 300px; }
+
+/* ------------------------------------------------------- profile stacking */
+/* The banner media is positioned, so without an explicit layer it paints over
+   the avatar and name panel that follow it — which is exactly what happened on
+   someone else's profile, where the avatar is not wrapped in a positioned
+   button. Both views now share one order: banner behind, avatar and name on top. */
+.banner { position: relative; }
+.banner-media { position: relative; z-index: 0; }
+.banner .avatar-ring { position: relative; z-index: 2; }
+.banner .name-block { position: relative; z-index: 2; }
