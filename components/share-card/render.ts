@@ -880,7 +880,7 @@ function drawGrid(ctx: CanvasRenderingContext2D, m: CardModel, t: CardTheme, qr:
   setSpacing(ctx, 0);
 
   const heroY = 108;
-  const heroH = 400;
+  const heroH = 440;
   const heroW = W - pad * 2;
   const hero = heroImage(m);
   if (hero) {
@@ -936,7 +936,7 @@ function drawGrid(ctx: CanvasRenderingContext2D, m: CardModel, t: CardTheme, qr:
   const tileY = heroY + heroH + 22;
   const gap = 18;
   const tileW = (heroW - gap) / 2;
-  const tileH = 184;
+  const tileH = 236;
   const tiles: { n?: number; label: string; ring?: number; title?: string; pct?: number; status?: string }[] = [];
   if (m.stats) {
     tiles.push({ n: m.stats.proofs, label: "PROOFS" });
@@ -1000,7 +1000,7 @@ function drawGrid(ctx: CanvasRenderingContext2D, m: CardModel, t: CardTheme, qr:
     }
   });
 
-  const rowY = tileY + tileH * 2 + gap + 26;
+  const rowY = tileY + tileH * 2 + gap + 22;
   const extra = m.meta.slice(1);
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -1340,34 +1340,44 @@ function drawReceipt(ctx: CanvasRenderingContext2D, m: CardModel, t: CardTheme, 
     y += 40;
   }
 
+  // The stub is pinned to the bottom of the sheet so a short card still
+  // reads as one receipt instead of a half-empty page.
+  const stubTop = bottom - 336;
+  ctx.strokeStyle = t.line;
+  for (let dx = padX; dx < rightX; dx += 18) {
+    ctx.beginPath();
+    ctx.moveTo(dx, stubTop);
+    ctx.lineTo(dx + 10, stubTop);
+    ctx.stroke();
+  }
+  let sy = stubTop + 34;
   if (qr) {
-    const size = 210;
+    const size = 190;
     const qx = x + w / 2 - size / 2;
     ctx.fillStyle = "#ffffff";
-    roundRect(ctx, qx, y, size, size, 8);
+    roundRect(ctx, qx, sy, size, size, 8);
     ctx.fill();
     ctx.strokeStyle = t.line;
     ctx.lineWidth = 2;
-    roundRect(ctx, qx, y, size, size, 8);
+    roundRect(ctx, qx, sy, size, size, 8);
     ctx.stroke();
-    ctx.drawImage(qr, qx + 12, y + 12, size - 24, size - 24);
-    y += size + 34;
+    ctx.drawImage(qr, qx + 11, sy + 11, size - 22, size - 22);
+    sy += size + 30;
   }
-
   ctx.textAlign = "center";
   ctx.fillStyle = t.muted;
   ctx.font = `500 20px ${MONO}`;
   setSpacing(ctx, 3);
-  ctx.fillText("SCAN TO VIEW", x + w / 2, y);
+  ctx.fillText("SCAN TO VIEW", x + w / 2, sy);
   setSpacing(ctx, 0);
-  y += 42;
+  sy += 42;
 
   ctx.fillStyle = t.ink;
   ctx.font = `700 30px ${MONO}`;
-  ctx.fillText(`@${m.username}`, x + w / 2, y);
+  ctx.fillText(`@${m.username}`, x + w / 2, sy);
   ctx.fillStyle = t.muted;
   ctx.font = `400 19px ${MONO}`;
-  ctx.fillText(profileLink(m.username), x + w / 2, y + 30);
+  ctx.fillText(profileLink(m.username), x + w / 2, sy + 30);
 
   ctx.fillStyle = t.accent;
   ctx.font = `700 18px ${MONO}`;

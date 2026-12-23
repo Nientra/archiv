@@ -283,8 +283,15 @@ export default function ShareCardButton(props: ShareCardProps) {
                   <X size={18} />
                 </button>
               </div>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview.url} alt="Share card preview" className="w-full rounded-xl" />
+              <div className="flex justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={preview.url}
+                  alt="Share card preview"
+                  className="rounded-xl"
+                  style={{ maxHeight: "46vh", width: "auto", maxWidth: "100%" }}
+                />
+              </div>
 
               <div className="mt-3">
                 <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Card style">
