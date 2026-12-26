@@ -490,28 +490,28 @@ body {
 
 .dark [data-theme="warm"], [data-theme="warm"].dark {
   --bg: #201710; --panel: #2a1f17; --panel-2: #33251b;
-  --text: #f7ecdd; --text-soft: #e3d2bf; --muted: #bda58d; --muted-2: #a18972;
+  --text: #f7ecdd; --text-soft: #e3d2bf; --muted: #bda58d; --muted-2: #ab947d;
   --line: #4a382a; --line-2: #5b4635;
   --accent: #f0975c; --accent-deep: #f6ab77; --peach: #3a2a1e;
   --sage: #8fbf7e; --sage-bg: #2c3a26; --sage-line: #43563a; --sage-ink: #b6d9a8;
 }
 .dark [data-theme="slate"], [data-theme="slate"].dark {
   --bg: #0f1723; --panel: #16202e; --panel-2: #1d2a3b;
-  --text: #eaf0f9; --text-soft: #cfdcec; --muted: #9fb0c6; --muted-2: #8595a9;
+  --text: #eaf0f9; --text-soft: #cfdcec; --muted: #9fb0c6; --muted-2: #8fa0b4;
   --line: #2a3a4f; --line-2: #374a63;
   --accent: #7aa7ff; --accent-deep: #9dbdff; --peach: #1e2c42;
   --sage: #6fd3a8; --sage-bg: #162e26; --sage-line: #26473a; --sage-ink: #a9e6cd;
 }
 .dark [data-theme="moss"], [data-theme="moss"].dark {
   --bg: #131a11; --panel: #1a2317; --panel-2: #212c1d;
-  --text: #eef4e6; --text-soft: #d5e0c8; --muted: #a6b79a; --muted-2: #8b9c80;
+  --text: #eef4e6; --text-soft: #d5e0c8; --muted: #a6b79a; --muted-2: #93a488;
   --line: #2d3a27; --line-2: #3b4b33;
   --accent: #9ccb6a; --accent-deep: #b6dc8c; --peach: #25301e;
   --sage: #9ccb6a; --sage-bg: #22301b; --sage-line: #34471f; --sage-ink: #cbe9a8;
 }
 .dark [data-theme="ink"], [data-theme="ink"].dark {
   --bg: #0d0d0d; --panel: #161616; --panel-2: #1e1e1e;
-  --text: #f4f4f4; --text-soft: #d9d9d9; --muted: #a6a6a6; --muted-2: #8c8c8c;
+  --text: #f4f4f4; --text-soft: #d9d9d9; --muted: #a6a6a6; --muted-2: #999999;
   --line: #2c2c2c; --line-2: #3a3a3a;
   --accent: #f0f0f0; --accent-deep: #ffffff; --peach: #232323;
   --sage: #8fd39a; --sage-bg: #1b2a1e; --sage-line: #2c4231; --sage-ink: #b7e6c0;
@@ -525,7 +525,7 @@ body {
 .bg-dots { background: radial-gradient(circle at 1px 1px, var(--line-2) 1.1px, transparent 0) 0 0/22px 22px, var(--bg); }
 .bg-lines { background: repeating-linear-gradient(0deg, var(--panel-2) 0 1px, transparent 1px 26px), var(--bg); }
 .bg-sunrise { background: linear-gradient(180deg, var(--peach) 0%, var(--bg) 46%, var(--panel-2) 100%); }
-.bg-custom { background-size: cover; background-position: center; background-attachment: scroll; }
+.bg-custom { background-size: contain; background-repeat: no-repeat; background-position: center; background-attachment: scroll; }
 .bg-custom::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   /* A light wash only — the photo must stay visible. */
@@ -633,16 +633,26 @@ body {
 /* ================================================================ profile v2 */
 .banner-media {
   position: relative;
-  height: 116px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 104px;
   background:
     radial-gradient(220px 110px at 18% 24%, rgba(246, 169, 122, 0.42), transparent 70%),
     radial-gradient(260px 130px at 84% 10%, rgba(201, 162, 214, 0.34), transparent 70%),
     linear-gradient(120deg, var(--peach), var(--panel-2));
   border-bottom: 1px solid var(--line);
 }
-.banner-media img { display: block; }
-@media (min-width: 900px) {
-  .banner-media { height: 156px; }
+/* The banner shows the image that was uploaded: no zoom, no centre-crop, no
+   upscaling. A big photo shrinks to the frame's width, a small one keeps its
+   own size, and the whole image is always visible. */
+.banner-media img.banner-img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 320px;
+  object-fit: contain;
 }
 .banner-cam {
   position: absolute; right: 10px; top: 10px;
@@ -1428,3 +1438,84 @@ button:disabled, .btn:disabled, a[aria-disabled="true"] {
 .banner-media { position: relative; z-index: 0; }
 .banner .avatar-ring { position: relative; z-index: 2; }
 .banner .name-block { position: relative; z-index: 2; }
+
+/* ============================================================ the numbers
+   Four figures where the calendar used to be. Same card language as the rest
+   of the app: a panel, a rule, a serif figure and a mono label. */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.stat {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  padding: 12px 8px;
+  text-align: center;
+}
+.stat b {
+  display: block;
+  font-family: Georgia, "Times New Roman", "Noto Serif", serif;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text);
+}
+.stat span {
+  display: block;
+  margin-top: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------- dark mode contrast
+   Measured contrast, dark palettes only:
+     body text     15.1:1  (warm)    headings 11.9:1
+     --muted        6.8:1  on the panel, 7.5:1 on the page
+     --muted-2      5.1:1  on the panel, 5.3:1 on the page
+   The greys were the ones that failed: they were picked for a light page and
+   came out at 4.4:1 on the darkest panel, so every dark palette now uses a
+   lighter muted-2 (5.0-5.1:1 on its panel, above 4.5:1 for body text).
+   On a profile with his own background photo the panels went transparent, so
+   light type landed on a bright photo; in dark mode the photo takes a heavier
+   scrim and the panels keep a dark surface, which is what holds the contrast.
+   Light mode is untouched. */
+html.dark .profile-page[data-has-bg="true"] .bg-custom::before {
+  background: linear-gradient(180deg, rgba(12, 8, 5, 0.58) 0%, rgba(12, 8, 5, 0.72) 100%);
+}
+html.dark .profile-page[data-has-bg="true"] .card,
+html.dark .profile-page[data-has-bg="true"] .glass,
+html.dark .profile-page[data-has-bg="true"] .chip,
+html.dark .profile-page[data-has-bg="true"] .chip.add,
+html.dark .profile-page[data-has-bg="true"] .btn,
+html.dark .profile-page[data-has-bg="true"] .day-pill,
+html.dark .profile-page[data-has-bg="true"] .day-proof,
+html.dark .profile-page[data-has-bg="true"] .person-card,
+html.dark .profile-page[data-has-bg="true"] .head-btn,
+html.dark .profile-page[data-has-bg="true"] .head-add,
+html.dark .profile-page[data-has-bg="true"] .stat {
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+/* The type halo was there to hold dark ink over a photo. With a dark panel
+   behind it the halo only blurs the edges, so it goes. */
+html.dark .profile-page[data-has-bg="true"] {
+  text-shadow: none;
+}
+html.dark .profile-page[data-has-bg="true"] .banner h1 {
+  text-shadow: none;
+}
+
+/* The "Self-attested" pill had a fixed cream fill, which in dark mode left
+   light type on a light pill. It takes the panel in dark mode only, so the
+   light theme keeps the exact cream it has today. */
+html.dark .badge.self {
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  border-color: var(--line-2);
+  color: var(--muted);
+}

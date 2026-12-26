@@ -778,10 +778,24 @@ function cleanQuery(raw: string): string {
  */
 /** Folders and sections are private to their owner, so this returns nothing
     unless a row's policy lets it through. A blocked read is not an error. */
-async function searchOwnedTable(table: "folders" | "sections", query: string): Promise<SearchHit[]> {
+async function searchOwnedTable(
+  table: "folders" | "sections",
+  query: string,
+  viewerId: string | null,
+): Promise<SearchHit[]> {
   const db = client();
+  // Search covers the viewer's own folders and sections. The rows are scoped
+  // here as well as by RLS, because a folder with no section is readable by
+  // anyone (it is part of a public portfolio), and search must not turn that
+  // into a window into someone else's structure.
+  if (!viewerId) return [];
   const q = cleanQuery(query);
-  let req = db.from(table).select("id,name,owner_id").order("order", { ascending: true }).limit(20);
+  let req = db
+    .from(table)
+    .select("id,name,owner_id")
+    .eq("owner_id", viewerId)
+    .order("order", { ascending: true })
+    .limit(20);
   if (q) req = req.ilike("name", `%${q}%`);
   const { data, error } = await req;
   if (error) return [];
@@ -802,12 +816,12 @@ async function searchOwnedTable(table: "folders" | "sections", query: string): P
   });
 }
 
-export async function searchFolders(query: string): Promise<SearchHit[]> {
-  return searchOwnedTable("folders", query);
+export async function searchFolders(query: string, viewerId: string | null): Promise<SearchHit[]> {
+  return searchOwnedTable("folders", query, viewerId);
 }
 
-export async function searchSections(query: string): Promise<SearchHit[]> {
-  return searchOwnedTable("sections", query);
+export async function searchSections(query: string, viewerId: string | null): Promise<SearchHit[]> {
+  return searchOwnedTable("sections", query, viewerId);
 }
 
 export async function explore(

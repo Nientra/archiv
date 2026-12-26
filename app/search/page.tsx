@@ -7,6 +7,7 @@ import { ArrowLeft, Folder as FolderIcon, Layers, Loader2, Search, User, X } fro
 import { buildFeed, FeedCard } from "@/components/FeedCard";
 import { initials } from "@/lib/format";
 import * as store from "@/lib/store";
+import { useSession } from "@/lib/useArchiv";
 import type { ExploreProof, PublicPerson, SearchHit } from "@/lib/types";
 
 type Tab = "proofs" | "people" | "folders" | "sections";
@@ -56,6 +57,7 @@ function PersonRow({ person }: { person: PublicPerson }) {
 
 export default function SearchPage() {
   const router = useRouter();
+  const session = useSession();
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const [query, setQuery] = useState("");
@@ -97,8 +99,12 @@ export default function SearchPage() {
     setLoading(true);
     Promise.all([
       store.explore(settled),
-      tab === "folders" || mode === "results" ? store.searchFolders(settled) : Promise.resolve([]),
-      tab === "sections" || mode === "results" ? store.searchSections(settled) : Promise.resolve([]),
+      tab === "folders" || mode === "results"
+        ? store.searchFolders(settled, session.userId)
+        : Promise.resolve([]),
+      tab === "sections" || mode === "results"
+        ? store.searchSections(settled, session.userId)
+        : Promise.resolve([]),
     ])
       .then(([found, folderHits, sectionHits]) => {
         if (!alive) return;
@@ -117,7 +123,7 @@ export default function SearchPage() {
     return () => {
       alive = false;
     };
-  }, [settled, tab, mode]);
+  }, [settled, tab, mode, session.userId]);
 
   const feed = useMemo(() => buildFeed(proofs.filter((p) => within(p.date, span))), [proofs, span]);
   const faces = useMemo(() => {

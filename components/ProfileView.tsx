@@ -31,12 +31,12 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { initials, plural, safeHref } from "@/lib/format";
 import * as store from "@/lib/store";
-import { loadStarterContent } from "@/lib/starter";
 import { signOut } from "@/lib/supabase";
 import type { Folder, ProfileBundle, ProfileLinkKind, Proof, Section } from "@/lib/types";
 import { FolderCard, SectionCardView } from "./Cards";
 import { forgetOwnerAvatar, rememberOwnerAvatar } from "./Chrome";
 import { ProofCard } from "./ProofCard";
+import { StatsBlock } from "./StatsBlock";
 import ShareCardButton from "./ShareCardButton";
 import { BannerSheet, GoalSheet, IdentitySheet, LinksSheet, LookSheet, PhotoSheet } from "./EditSheets";
 import { CardSheet, FolderSheet, SectionMenuSheet, SectionSheet, ErrorLine } from "./Sheets";
@@ -115,8 +115,6 @@ function AddMenu({
   );
 }
 
-const WEEKDAY = ["S", "M", "T", "W", "T", "F", "S"];
-
 export function ProfileView({
   bundle,
   isOwner,
@@ -145,7 +143,6 @@ export function ProfileView({
   const [accountOpen, setAccountOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [following, setFollowing] = useState<boolean | null>(null);
-  const [openDay, setOpenDay] = useState<string | null>(null);
 
   async function leave(where: "/" | "/signin") {
     setSigningOut(true);
@@ -160,23 +157,6 @@ export function ProfileView({
     window.location.href = where;
   }
   const [note, setNote] = useState("");
-  const [starterBusy, setStarterBusy] = useState(false);
-  const [starterDone, setStarterDone] = useState(false);
-
-  async function loadStarter() {
-    setStarterBusy(true);
-    setError("");
-    try {
-      await loadStarterContent(profile.id);
-      setStarterDone(true);
-      await onChange();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "The starter content could not be added.");
-    } finally {
-      setStarterBusy(false);
-    }
-  }
-
   const verifiedCount = proofs.filter((p) => p.verification.status === "verified").length;
   const pinned = proofs.filter((p) => p.pinned);
   // The blue tick is earned: this profile carries at least one proof that a
@@ -197,8 +177,8 @@ export function ProfileView({
 
   // The top bar shows the owner's face on every page from this cache.
   useEffect(() => {
-    if (isOwner) rememberOwnerAvatar(profile.name, profile.avatarUrl, profile.username);
-  }, [isOwner, profile.name, profile.avatarUrl]);
+    if (isOwner) rememberOwnerAvatar(profile.name, profile.avatarUrl, profile.username, profile.id);
+  }, [isOwner, profile.name, profile.avatarUrl, profile.id]);
 
   // Upload straight from a section row: the photo becomes a private proof in
   // that section's first folder, and a folder is created for it if the section
@@ -218,20 +198,18 @@ export function ProfileView({
 
   const folderName = (id: string | null) => folders.find((f) => f.id === id)?.name;
 
-  // The last two weeks, with a dot on the days that carry a proof.
-  const recentDays = useMemo(() => {
-    const posted = new Set(proofs.map((p) => p.date));
-    const out: { iso: string; weekday: string; day: number; has: boolean }[] = [];
-    const today = new Date();
-    for (let back = 13; back >= 0; back -= 1) {
-      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - back);
-      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      out.push({ iso, weekday: WEEKDAY[d.getDay()], day: d.getDate(), has: posted.has(iso) });
-    }
-    return out;
-  }, [proofs]);
-
-  const dayProofs = openDay ? proofs.filter((p) => p.date === openDay) : [];
+  // A section titled "Skills" is the same thing as the Skills row above it, so
+  // its folders and cards are folded into that one section instead of being
+  // rendered again under a second "Skills" heading.
+  const isSkillsSection = (section: Section) => section.title.trim().toLowerCase() === "skills";
+  const skillSections = sections.filter(isSkillsSection);
+  const otherSections = sections.filter((section) => !isSkillsSection(section));
+  const skillSectionIds = new Set(skillSections.map((section) => section.id));
+  const skillCards = cards.filter((card) => skillSectionIds.has(card.sectionId));
+  const skillFolders = folders.filter(
+    (folder) => !folder.parentId && (!folder.sectionId || skillSectionIds.has(folder.sectionId)),
+  );
+  const skillAccent = skillSections[0]?.accent ?? "sage";
 
   async function run(key: string, fn: () => Promise<unknown>) {
     setBusy(key);
@@ -373,7 +351,7 @@ export function ProfileView({
           <div className="banner-media">
             {profile.bannerUrl && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={profile.bannerUrl} alt="" className="h-full w-full object-cover" />
+              <img src={profile.bannerUrl} alt="" className="banner-img" />
             )}
             {isOwner && (
               <button
@@ -608,33 +586,6 @@ export function ProfileView({
           </div>
         </section>
 
-        {/* ------------------------------------------- starter content (owner, empty profile only) */}
-        {isOwner && !starterDone && folders.length === 0 && proofs.length === 0 && (
-          <section
-            className="mx-4 rounded-2xl border border-dashed p-4"
-            style={{
-              borderColor: "#dfc5a6",
-              background: "transparent",
-              backdropFilter: "none",
-              WebkitBackdropFilter: "none",
-            }}
-          >
-            <p className="flex items-center gap-2 text-[13px] font-semibold">
-              <Sparkles size={15} style={{ color: "var(--accent)" }} />
-              Start with your real work
-            </p>
-            <p className="mt-1.5 text-[12px] leading-relaxed" style={{ color: "var(--muted)" }}>
-              Load your starter folders &amp; proofs — 8 folders, 4 sections and 12 proofs from your real work
-              (Hacking, Japanese, TrackMe, ReconTriage, NVIDIA Inception…). Only the 3 pinned best proofs go
-              public; the rest stay private until you open them.
-            </p>
-            <button type="button" className="btn fill mt-3 w-full" onClick={() => void loadStarter()} disabled={starterBusy}>
-              {starterBusy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
-              {starterBusy ? "Adding…" : "Load my starter folders & proofs"}
-            </button>
-          </section>
-        )}
-
         {/* Nothing public yet: say so plainly instead of leaving a gap where
             the pinned proofs would be. */}
         {!isOwner && proofs.length === 0 && (
@@ -680,7 +631,10 @@ export function ProfileView({
           <div className="row-head">
             <h2>Skills</h2>
             <span className="flex items-center gap-2">
-              <span className="count">{plural(folders.filter((f) => !f.sectionId).length, "folder")}</span>
+              <span className="count">
+                {plural(skillFolders.length, "folder")}
+                {skillCards.length > 0 ? ` · ${plural(skillCards.length, "skill")}` : ""}
+              </span>
               <Link href="/skills" className="head-link">
                 See all <ChevronRight size={11} />
               </Link>
@@ -693,7 +647,7 @@ export function ProfileView({
             </span>
           </div>
           <div className="row">
-            {folders.filter((f) => !f.sectionId && !f.parentId).map((folder) => (
+            {skillFolders.map((folder) => (
               <FolderCard
                 key={folder.id}
                 folder={folder}
@@ -702,7 +656,10 @@ export function ProfileView({
                 href={`/folders/${folder.id}`}
               />
             ))}
-            {!isOwner && folders.filter((f) => !f.sectionId).length === 0 && (
+            {skillCards.map((card) => (
+              <SectionCardView key={card.id} card={card} accent={skillAccent} username={profile.username} />
+            ))}
+            {skillFolders.length === 0 && skillCards.length === 0 && (
               <p className="self-center text-[11.5px]" style={{ color: "var(--muted)" }}>
                 No folders yet.
               </p>
@@ -711,7 +668,7 @@ export function ProfileView({
         </section>
 
         {/* ------------------------------------------------------- sections */}
-        {sections.map((section) => {
+        {otherSections.map((section) => {
           const sectionCards = cards.filter((c) => c.sectionId === section.id);
           const sectionFolders = folders.filter((f) => f.sectionId === section.id && !f.parentId);
           const sectionPosts = proofs.filter((p) => p.sectionId === section.id && !p.folderId);
@@ -809,46 +766,13 @@ export function ProfileView({
           </div>
         )}
 
-        {/* ----------------------------------------------------------- days */}
+        {/* --------------------------------------------------------- numbers */}
         <section className="profile-section">
           <div className="row-head">
-            <h2>Days</h2>
-            <Link href="/days" className="head-link">
-              Open calendar <ChevronRight size={11} />
-            </Link>
+            <h2>Numbers</h2>
           </div>
           <div className="px-4">
-            <div className="day-strip">
-              {recentDays.map((day) => (
-                <button
-                  key={day.iso}
-                  type="button"
-                  className={`day-pill ${day.has ? "has" : ""} ${openDay === day.iso ? "on" : ""}`}
-                  onClick={() => setOpenDay((prev) => (prev === day.iso ? null : day.iso))}
-                  aria-label={`${day.iso}${day.has ? " — has a proof" : ""}`}
-                >
-                  <span className="dw">{day.weekday}</span>
-                  <span className="dn">{day.day}</span>
-                  <span className="dot" />
-                </button>
-              ))}
-            </div>
-            {openDay && (
-              <div className="mt-2">
-                {dayProofs.length === 0 ? (
-                  <p className="text-[11.5px]" style={{ color: "var(--muted)" }}>
-                    No proof on this day.
-                  </p>
-                ) : (
-                  dayProofs.map((proof) => (
-                    <Link key={proof.id} href={`/p/${proof.id}`} className="day-proof">
-                      <span className="truncate">{proof.title}</span>
-                      <ChevronRight size={12} />
-                    </Link>
-                  ))
-                )}
-              </div>
-            )}
+            <StatsBlock bundle={bundle} />
           </div>
         </section>
 

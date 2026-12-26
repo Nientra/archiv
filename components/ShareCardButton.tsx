@@ -221,7 +221,7 @@ export default function ShareCardButton(props: ShareCardProps) {
         type="button"
         onClick={(e) => void openPreview(e)}
         disabled={busy}
-        className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--text)] disabled:opacity-60 ${wide ? "w-full justify-center" : ""}`}
+        className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--panel)] px-4 py-2.5 text-sm font-semibold text-[var(--text)] disabled:opacity-60 ${wide ? "w-full justify-center" : ""}`}
       >
         {busy ? (
           <>

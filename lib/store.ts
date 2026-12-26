@@ -48,12 +48,12 @@ export async function explore(
   return live() ? sb.explore(query, limit) : demo.explore(query);
 }
 
-export async function searchFolders(query: string): Promise<SearchHit[]> {
-  return live() ? sb.searchFolders(query) : [];
+export async function searchFolders(query: string, viewerId: string | null): Promise<SearchHit[]> {
+  return live() ? sb.searchFolders(query, viewerId) : [];
 }
 
-export async function searchSections(query: string): Promise<SearchHit[]> {
-  return live() ? sb.searchSections(query) : [];
+export async function searchSections(query: string, viewerId: string | null): Promise<SearchHit[]> {
+  return live() ? sb.searchSections(query, viewerId) : [];
 }
 
 export async function loadProof(

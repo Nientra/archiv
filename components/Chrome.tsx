@@ -15,7 +15,12 @@ import { initials } from "@/lib/format";
 const AVATAR_KEY = "archiv-owner-avatar";
 const AVATAR_EVENT = "archiv-avatar";
 
-export function rememberOwnerAvatar(name: string, url: string | null, username?: string): void {
+export function rememberOwnerAvatar(
+  name: string,
+  url: string | null,
+  username?: string,
+  ownerId?: string,
+): void {
   try {
     const prev = window.localStorage.getItem(AVATAR_KEY);
     // The same signed URL means the same photo, so nothing re-renders. A new
@@ -25,7 +30,7 @@ export function rememberOwnerAvatar(name: string, url: string | null, username?:
       if (before.url === url) return;
     }
     const versioned = url ? `${url}${url.includes("?") ? "&" : "?"}v=${Date.now()}` : null;
-    window.localStorage.setItem(AVATAR_KEY, JSON.stringify({ name, url: versioned, username }));
+    window.localStorage.setItem(AVATAR_KEY, JSON.stringify({ name, url: versioned, username, ownerId }));
     window.dispatchEvent(new Event(AVATAR_EVENT));
   } catch {
     /* private mode — the initials fallback still works */
@@ -43,13 +48,32 @@ export function forgetOwnerAvatar(): void {
   }
 }
 
-export function useOwnerAvatar(): { name: string; url: string | null; username?: string } | null {
-  const [avatar, setAvatar] = useState<{ name: string; url: string | null; username?: string } | null>(null);
+type CachedAvatar = { name: string; url: string | null; username?: string; ownerId?: string };
+
+/**
+ * The cached face belongs to one account. A second person signing in on the
+ * same browser used to inherit it: their top bar wore the previous account's
+ * photo and linked to the previous account's profile. The cache now carries
+ * the id it was written for and is dropped the moment the session is someone
+ * else.
+ */
+export function useOwnerAvatar(ownerId: string | null): CachedAvatar | null {
+  const [avatar, setAvatar] = useState<CachedAvatar | null>(null);
   useEffect(() => {
     const read = () => {
       try {
         const raw = window.localStorage.getItem(AVATAR_KEY);
-        if (raw) setAvatar(JSON.parse(raw) as { name: string; url: string | null; username?: string });
+        if (!raw) {
+          setAvatar(null);
+          return;
+        }
+        const parsed = JSON.parse(raw) as CachedAvatar;
+        if (!ownerId || parsed.ownerId !== ownerId) {
+          window.localStorage.removeItem(AVATAR_KEY);
+          setAvatar(null);
+          return;
+        }
+        setAvatar(parsed);
       } catch {
         /* ignore */
       }
@@ -57,13 +81,13 @@ export function useOwnerAvatar(): { name: string; url: string | null; username?:
     read();
     window.addEventListener(AVATAR_EVENT, read);
     return () => window.removeEventListener(AVATAR_EVENT, read);
-  }, []);
+  }, [ownerId]);
   return avatar;
 }
 
 function AvatarLink() {
   const session = useSession();
-  const avatar = useOwnerAvatar();
+  const avatar = useOwnerAvatar(session.userId);
   const [broken, setBroken] = useState(false);
 
   // Signed out, the header offers the way in instead of wearing someone's face.

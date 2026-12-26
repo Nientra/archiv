@@ -98,7 +98,12 @@ export function ImageControl({
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
-            if (file) setCropSrc(URL.createObjectURL(file));
+            if (!file) return;
+            // Only the round avatar is framed. A banner or a background is
+            // shown exactly as it was uploaded, so it is compressed (which
+            // keeps its shape and never enlarges it) and saved straight away.
+            if (kind === "avatar") setCropSrc(URL.createObjectURL(file));
+            else void upload(file);
           }}
         />
       </label>
@@ -175,7 +180,7 @@ export function BannerSheet({
       <div className="mb-4 overflow-hidden rounded-xl border" style={{ borderColor: "var(--line)" }}>
         {profile.bannerUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={profile.bannerUrl} alt="" className="h-28 w-full object-cover" />
+          <img src={profile.bannerUrl} alt="" className="h-28 w-full object-contain" />
         ) : (
           <div className="flex h-28 items-center justify-center text-[11.5px]" style={{ color: "var(--muted-2)" }}>
             No banner yet
@@ -190,7 +195,8 @@ export function BannerSheet({
         onPatch={onPatch}
       />
       <p className="mt-3 text-[11.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
-        A wide strip across the top of your card. Drag to choose which part of the photo shows.
+        A wide strip across the top of your card. The whole photo shows, at its own shape — nothing is
+        cropped or zoomed.
       </p>
     </Sheet>
   );
