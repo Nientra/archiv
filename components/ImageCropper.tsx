@@ -61,11 +61,14 @@ async function getCroppedFile(src: string, pixels: Area, kind: CropKind): Promis
 export function ImageCropper({
   src,
   kind,
+  note,
   onCancel,
   onConfirm,
 }: {
   src: string;
   kind: CropKind;
+  /** Why the crop is being offered, when the upload did not match the frame. */
+  note?: string;
   onCancel: () => void;
   onConfirm: (cropped: File) => void;
 }) {
@@ -123,6 +126,14 @@ export function ImageCropper({
         <p className="px-4 pt-1 text-[12px] leading-relaxed" style={{ color: "var(--muted)" }}>
           {HINTS[kind]}
         </p>
+        {note && (
+          <p
+            className="mx-4 mt-2 rounded-xl px-3 py-2 text-[11.5px] font-medium leading-relaxed"
+            style={{ background: "var(--panel-2)", color: "var(--text)" }}
+          >
+            {note}
+          </p>
+        )}
 
         <div className="cropper-area mt-3">
           <Cropper

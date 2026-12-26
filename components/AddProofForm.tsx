@@ -320,7 +320,7 @@ export function AddProofForm({
               onClick={() => setSectionId(s.id)}
               aria-pressed={sectionId === s.id}
               className={`chip ${sectionId === s.id ? "" : "neutral"}`}
-              style={sectionId === s.id ? { background: "linear-gradient(100deg,#f6a97a,#e07a3f)", color: "#fffdf8" } : undefined}
+              style={sectionId === s.id ? { background: "linear-gradient(100deg,#f6a97a,#e07a3f)", color: "var(--on-accent)" } : undefined}
             >
               {s.title}
             </button>
@@ -385,7 +385,7 @@ export function AddProofForm({
               onClick={() => setFolderId(f.id)}
               aria-pressed={folderId === f.id}
               className={`chip ${folderId === f.id ? "" : "neutral"}`}
-              style={folderId === f.id ? { background: "linear-gradient(100deg,#f6a97a,#e07a3f)", color: "#fffdf8" } : undefined}
+              style={folderId === f.id ? { background: "linear-gradient(100deg,#f6a97a,#e07a3f)", color: "var(--on-accent)" } : undefined}
             >
               {f.name}
             </button>

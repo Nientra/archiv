@@ -23,6 +23,26 @@ import { ErrorLine, Sheet } from "./Sheets";
 
 type Patch = (patch: Partial<Profile>) => Promise<void>;
 
+/** The shape each fixed frame has. A banner is 3:1, a background 4:5. */
+const TARGET_ASPECT: Record<CropKind, number> = { avatar: 1, banner: 3, background: 4 / 5 };
+
+/** An image file's width/height ratio, read before anything is saved. */
+function imageAspect(file: File): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img.width / img.height);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("That file could not be read as an image."));
+    };
+    img.src = url;
+  });
+}
+
 const BACKGROUND_PRESETS = [
   ["paper", "Paper"],
   ["plain", "Plain"],
@@ -48,6 +68,7 @@ export function ImageControl({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const [cropNote, setCropNote] = useState("");
 
   async function upload(file: File) {
     setBusy(true);
@@ -99,11 +120,28 @@ export function ImageControl({
             const file = e.target.files?.[0];
             e.target.value = "";
             if (!file) return;
-            // Only the round avatar is framed. A banner or a background is
-            // shown exactly as it was uploaded, so it is compressed (which
-            // keeps its shape and never enlarges it) and saved straight away.
-            if (kind === "avatar") setCropSrc(URL.createObjectURL(file));
-            else void upload(file);
+            // The avatar is always framed. A banner or a background has a fixed
+            // shape of its own: an image that already matches it is uploaded
+            // exactly as it is, and one that does not is cropped by the person
+            // uploading it, never silently on display.
+            if (kind === "avatar") {
+              setCropNote("");
+              setCropSrc(URL.createObjectURL(file));
+              return;
+            }
+            const target = TARGET_ASPECT[kind];
+            void imageAspect(file).then((ratio) => {
+              if (Math.abs(ratio - target) / target <= 0.02) {
+                void upload(file);
+                return;
+              }
+              setCropNote(
+                `This image is not ${target === 3 ? "3:1" : "4:5"} — it came in at ${ratio.toFixed(2)}:1. ` +
+                  `Drag to choose the part you want, or upload one at the right shape` +
+                  `${target === 3 ? " (for example 1200×300)" : " (for example 1080×1350)"}.`,
+              );
+              setCropSrc(URL.createObjectURL(file));
+            });
           }}
         />
       </label>
@@ -118,6 +156,7 @@ export function ImageControl({
           <ImageCropper
             src={cropSrc}
             kind={kind}
+            note={cropNote}
             onCancel={closeCrop}
             onConfirm={(cropped) => {
               closeCrop();
@@ -180,7 +219,12 @@ export function BannerSheet({
       <div className="mb-4 overflow-hidden rounded-xl border" style={{ borderColor: "var(--line)" }}>
         {profile.bannerUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={profile.bannerUrl} alt="" className="h-28 w-full object-contain" />
+          <img
+            src={profile.bannerUrl}
+            alt=""
+            className="w-full object-cover"
+            style={{ aspectRatio: "3 / 1" }}
+          />
         ) : (
           <div className="flex h-28 items-center justify-center text-[11.5px]" style={{ color: "var(--muted-2)" }}>
             No banner yet
@@ -571,7 +615,7 @@ export function LookSheet({
                 className="flex h-10 flex-1 items-center justify-center rounded-lg border text-[11px] font-semibold capitalize"
                 style={{
                   background: color,
-                  color: "#fff",
+                  color: "var(--on-accent)",
                   borderColor: profile.theme === name ? "var(--text)" : "transparent",
                   outline: profile.theme === name ? "2px solid var(--text)" : "none",
                   outlineOffset: 1,
@@ -643,7 +687,7 @@ export function LookSheet({
                 className="rounded-md py-1.5 text-[11.5px] font-semibold"
                 style={
                   profile.backgroundStrength === name
-                    ? { background: "var(--accent)", color: "#fff" }
+                    ? { background: "var(--accent)", color: "var(--on-accent)" }
                     : { color: "var(--muted)" }
                 }
               >

@@ -611,7 +611,7 @@ export function EditProfileSheet({
                     className="flex h-9 flex-1 items-center justify-center rounded-lg border text-[11px] font-semibold capitalize"
                     style={{
                       background: color,
-                      color: "#fff",
+                      color: "var(--on-accent)",
                       borderColor: profile.theme === name ? "var(--text)" : "transparent",
                       outline: profile.theme === name ? "2px solid var(--text)" : "none",
                       outlineOffset: 1,

@@ -23,6 +23,10 @@
   --chrome: #fffdf8;
   --chrome-text: #2c1a12;
   --shadow-card: 0 12px 26px -24px rgba(150, 90, 50, 0.95);
+  /* The ink that sits on an accent fill. Dark mode's accent is a light
+     orange, so white text on it measured 1.5:1; the token flips to dark ink
+     there instead. */
+  --on-accent: #fffdf8;
   --shadow-warm: 0 10px 22px -12px rgba(200, 110, 55, 0.85);
 }
 
@@ -235,7 +239,7 @@ body {
 }
 .btn.fill {
   border: none;
-  color: #fffdf8;
+  color: var(--on-accent);
   background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 62%, #ffffff), var(--accent) 55%, var(--accent-deep));
   box-shadow: var(--shadow-warm);
 }
@@ -492,28 +496,28 @@ body {
   --bg: #201710; --panel: #2a1f17; --panel-2: #33251b;
   --text: #f7ecdd; --text-soft: #e3d2bf; --muted: #bda58d; --muted-2: #ab947d;
   --line: #4a382a; --line-2: #5b4635;
-  --accent: #f0975c; --accent-deep: #f6ab77; --peach: #3a2a1e;
+  --accent: #f0975c; --accent-deep: #f6ab77; --peach: #3a2a1e; --on-accent: #241610;
   --sage: #8fbf7e; --sage-bg: #2c3a26; --sage-line: #43563a; --sage-ink: #b6d9a8;
 }
 .dark [data-theme="slate"], [data-theme="slate"].dark {
   --bg: #0f1723; --panel: #16202e; --panel-2: #1d2a3b;
   --text: #eaf0f9; --text-soft: #cfdcec; --muted: #9fb0c6; --muted-2: #8fa0b4;
   --line: #2a3a4f; --line-2: #374a63;
-  --accent: #7aa7ff; --accent-deep: #9dbdff; --peach: #1e2c42;
+  --accent: #7aa7ff; --accent-deep: #9dbdff; --peach: #1e2c42; --on-accent: #0c1220;
   --sage: #6fd3a8; --sage-bg: #162e26; --sage-line: #26473a; --sage-ink: #a9e6cd;
 }
 .dark [data-theme="moss"], [data-theme="moss"].dark {
   --bg: #131a11; --panel: #1a2317; --panel-2: #212c1d;
   --text: #eef4e6; --text-soft: #d5e0c8; --muted: #a6b79a; --muted-2: #93a488;
   --line: #2d3a27; --line-2: #3b4b33;
-  --accent: #9ccb6a; --accent-deep: #b6dc8c; --peach: #25301e;
+  --accent: #9ccb6a; --accent-deep: #b6dc8c; --peach: #25301e; --on-accent: #101a0c;
   --sage: #9ccb6a; --sage-bg: #22301b; --sage-line: #34471f; --sage-ink: #cbe9a8;
 }
 .dark [data-theme="ink"], [data-theme="ink"].dark {
   --bg: #0d0d0d; --panel: #161616; --panel-2: #1e1e1e;
   --text: #f4f4f4; --text-soft: #d9d9d9; --muted: #a6a6a6; --muted-2: #999999;
   --line: #2c2c2c; --line-2: #3a3a3a;
-  --accent: #f0f0f0; --accent-deep: #ffffff; --peach: #232323;
+  --accent: #f0f0f0; --accent-deep: #ffffff; --peach: #232323; --on-accent: #111111;
   --sage: #8fd39a; --sage-bg: #1b2a1e; --sage-line: #2c4231; --sage-ink: #b7e6c0;
 }
 
@@ -525,7 +529,9 @@ body {
 .bg-dots { background: radial-gradient(circle at 1px 1px, var(--line-2) 1.1px, transparent 0) 0 0/22px 22px, var(--bg); }
 .bg-lines { background: repeating-linear-gradient(0deg, var(--panel-2) 0 1px, transparent 1px 26px), var(--bg); }
 .bg-sunrise { background: linear-gradient(180deg, var(--peach) 0%, var(--bg) 46%, var(--panel-2) 100%); }
-.bg-custom { background-size: contain; background-repeat: no-repeat; background-position: center; background-attachment: scroll; }
+/* The background photo is cropped by the person at upload (4:5), so it fills
+   the page exactly as they framed it. */
+.bg-custom { background-size: cover; background-repeat: no-repeat; background-position: center; background-attachment: scroll; }
 .bg-custom::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   /* A light wash only — the photo must stay visible. */
@@ -628,31 +634,28 @@ body {
   box-shadow: 0 14px 26px -12px rgba(200, 110, 55, 0.9);
   text-decoration: none;
 }
+.tab-add { color: var(--on-accent); }
 .tab-add:active { transform: translateY(1px); }
 
 /* ================================================================ profile v2 */
 .banner-media {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 104px;
+  aspect-ratio: 3 / 1;
   background:
     radial-gradient(220px 110px at 18% 24%, rgba(246, 169, 122, 0.42), transparent 70%),
     radial-gradient(260px 130px at 84% 10%, rgba(201, 162, 214, 0.34), transparent 70%),
     linear-gradient(120deg, var(--peach), var(--panel-2));
   border-bottom: 1px solid var(--line);
 }
-/* The banner shows the image that was uploaded: no zoom, no centre-crop, no
-   upscaling. A big photo shrinks to the frame's width, a small one keeps its
-   own size, and the whole image is always visible. */
+/* The banner frame is 3:1, and the file in it is 3:1 too: an upload that
+   already matches is stored untouched, and one that does not is cropped by the
+   person at upload. So cover here is an exact fit: the whole image, no zoom,
+   no crop, no letterbox gap. */
 .banner-media img.banner-img {
   display: block;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 320px;
-  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .banner-cam {
   position: absolute; right: 10px; top: 10px;
