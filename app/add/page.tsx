@@ -29,7 +29,7 @@ export default function AddPage() {
     <>
       <TopBar right={<ThemeToggle />} />
       {/* Start directly inside the task — zero decorative gradient banner */}
-      <div className="mx-auto max-w-[1080px] px-4 pb-24 pt-8">
+      <div className="mx-auto max-w-[1080px] px-5 pb-24 pt-8 sm:px-6">
         <div className="mb-6 flex items-baseline justify-between gap-4 border-b pb-4" style={{ borderColor: "var(--line)" }}>
           <h1 className="text-[26px] font-semibold tracking-[-0.025em]">New proof</h1>
           <span className="mono text-[12px]" style={{ color: "var(--muted)" }}>

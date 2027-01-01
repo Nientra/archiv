@@ -18,6 +18,7 @@ import {
 import { compressPhoto } from "@/lib/image";
 import { hostOf, todayIso } from "@/lib/format";
 import { videoEmbedUrl } from "@/lib/video";
+import { PROOF_LAYOUTS, saveProofLayout, type ProofLayout } from "@/lib/proofLayout";
 import * as store from "@/lib/store";
 import { verifyCertificate, verifyGithub, verifyLeetcode } from "@/lib/verify";
 import type { Folder, Section, Verification } from "@/lib/types";
@@ -99,6 +100,7 @@ export function AddProofForm({
 
   const [verification, setVerification] = useState<Verification>({ status: "self" });
   const [verifying, setVerifying] = useState(false);
+  const [postLayout, setPostLayout] = useState<ProofLayout>("standard");
 
   const [newSectionOpen, setNewSectionOpen] = useState(false);
   const [newSectionName, setNewSectionName] = useState("");
@@ -289,6 +291,7 @@ export function AddProofForm({
         mediaKind: videoEmbed ? "video" : null,
       });
 
+      saveProofLayout(proof.id, postLayout);
       router.push(`/p/${proof.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save this proof.");
@@ -300,8 +303,8 @@ export function AddProofForm({
   const activeSectionTitle = sections.find((s) => s.id === sectionId)?.title ?? null;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.35fr_0.85fr] lg:items-start">
-      <form onSubmit={save} className="space-y-4">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)] lg:items-start">
+      <form onSubmit={save} className="min-w-0 space-y-4">
       {error && <ErrorLine message={error} />}
 
       {/* 1. Headline — one clear line */}
@@ -690,6 +693,40 @@ export function AddProofForm({
         </div>
       )}
 
+      {/* Post layout picker (how /p/<id> looks when opened) */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mono text-[10.5px] uppercase tracking-[0.12em]" style={{ color: "var(--muted)" }}>
+          Layout
+        </span>
+        <div
+          className="inline-flex rounded-full border p-0.5"
+          style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
+          role="radiogroup"
+          aria-label="Post layout"
+        >
+          {PROOF_LAYOUTS.map((opt) => {
+            const active = postLayout === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                title={opt.hint}
+                onClick={() => setPostLayout(opt.id)}
+                className="rounded-full px-3 py-1.5 text-[12px] font-semibold transition"
+                style={{
+                  background: active ? "var(--accent)" : "transparent",
+                  color: active ? "#ffffff" : "var(--muted)",
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* 6. Primary action */}
       <div className="flex items-center justify-end gap-3 border-t pt-4" style={{ borderColor: "var(--line)" }}>
         <span className="mono hidden text-[10.5px] sm:inline" style={{ color: "var(--muted-2)" }}>
@@ -703,16 +740,22 @@ export function AddProofForm({
       </form>
 
       {/* Live Preview Panel (Desktop sticky card — quiet paper style) */}
-      <aside className="hidden space-y-2.5 lg:sticky lg:top-20 lg:block">
-        <p className="text-[12px] font-medium" style={{ color: "var(--muted)" }}>
-          Preview
-        </p>
+      <aside className="hidden min-w-0 space-y-2.5 lg:sticky lg:top-20 lg:block">
+        <div className="flex items-center justify-between">
+          <p className="text-[12px] font-medium" style={{ color: "var(--muted)" }}>
+            Preview
+          </p>
+          <span className="chip">{PROOF_LAYOUTS.find((l) => l.id === postLayout)?.label}</span>
+        </div>
         <div
-          className="overflow-hidden rounded-xl border"
+          className="overflow-hidden rounded-2xl border"
           style={{ borderColor: "var(--line)", background: "var(--panel)" }}
         >
+          {postLayout !== "minimal" && (
           <div
-            className="relative aspect-[16/10] w-full overflow-hidden border-b"
+            className={`relative w-full overflow-hidden border-b ${
+              postLayout === "gallery" ? "aspect-[16/11]" : "aspect-[16/10]"
+            }`}
             style={{
               borderColor: "var(--line)",
               background: "var(--panel-2)",
@@ -720,7 +763,11 @@ export function AddProofForm({
           >
             {photos[0] ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={photos[0].dataUrl} alt="" className="h-full w-full object-cover" />
+              <img
+                src={photos[0].dataUrl}
+                alt=""
+                className="h-full w-full object-contain"
+              />
             ) : (
               <div className="flex h-full w-full items-end p-5">
                 <span className="line-clamp-3 text-[20px] font-semibold leading-[1.2] tracking-[-0.02em]" style={{ color: "var(--text)" }}>
@@ -729,6 +776,7 @@ export function AddProofForm({
               </div>
             )}
           </div>
+          )}
 
           <div className="space-y-2 p-4">
             {photos[0] && (

@@ -26,6 +26,7 @@ import ShareCardButton from "@/components/ShareCardButton";
 import { VerifyProof } from "@/components/VerifyProof";
 import { formatDateLabel, hostOf, safeHref } from "@/lib/format";
 import { videoEmbedUrl } from "@/lib/video";
+import { loadProofLayout, PROOF_LAYOUTS, saveProofLayout, type ProofLayout } from "@/lib/proofLayout";
 import * as store from "@/lib/store";
 import type { Folder, Profile, Proof } from "@/lib/types";
 import { useSession } from "@/lib/useArchiv";
@@ -79,6 +80,11 @@ export function ProofPageClient({
   const [editWrong, setEditWrong] = useState("");
   const [editLearned, setEditLearned] = useState("");
   const [editDate, setEditDate] = useState("");
+  const [layout, setLayout] = useState<ProofLayout>("standard");
+
+  useEffect(() => {
+    setLayout(loadProofLayout(id));
+  }, [id]);
 
   const photos = data
     ? data.proof.photos.length > 0
@@ -248,16 +254,20 @@ export function ProofPageClient({
         }
       />
 
-      <div className="mx-auto max-w-[1160px] px-4 pb-24 pt-5">
+      <div className={`mx-auto px-4 pb-24 pt-5 ${layout === "minimal" ? "max-w-[740px]" : "max-w-[1160px]"}`}>
         {note && (
           <p className="mono mb-3 truncate text-[10px]" style={{ color: "var(--muted-2)" }}>
             {note}
           </p>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[1.35fr_0.95fr] lg:items-start">
+        <div
+          className={`grid gap-6 ${
+            layout === "standard" ? "lg:grid-cols-[1.35fr_0.95fr] lg:items-start" : "grid-cols-1"
+          }`}
+        >
           {/* LEFT COLUMN: media showcase (sticky on PC) */}
-          <div className="space-y-3 lg:sticky lg:top-20">
+          <div className={`space-y-3 ${layout === "standard" ? "lg:sticky lg:top-20" : ""}`}>
             {/* Author row */}
             <div className="flex items-center gap-2.5">
               {profile.avatarUrl ? (
@@ -743,6 +753,29 @@ export function ProofPageClient({
               <input value={editBuilt} onChange={(e) => setEditBuilt(e.target.value)} placeholder="What I built" className="field" />
               <input value={editWrong} onChange={(e) => setEditWrong(e.target.value)} placeholder="What went wrong" className="field" />
               <input value={editLearned} onChange={(e) => setEditLearned(e.target.value)} placeholder="What I learned" className="field" />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mono text-[10px] uppercase tracking-[0.12em]" style={{ color: "var(--muted)" }}>
+                Layout
+              </span>
+              {PROOF_LAYOUTS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setLayout(opt.id);
+                    saveProofLayout(proof.id, opt.id);
+                  }}
+                  className="rounded-full border px-3 py-1 text-[11.5px] font-semibold"
+                  style={{
+                    borderColor: layout === opt.id ? "var(--accent)" : "var(--line)",
+                    background: layout === opt.id ? "var(--accent)" : "var(--panel-2)",
+                    color: layout === opt.id ? "#fff" : "var(--muted)",
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
             <div className="flex justify-end gap-2">
               <button type="button" className="btn small" onClick={() => setEditOpen(false)}>
