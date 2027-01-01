@@ -25,6 +25,7 @@ import { VerificationBadge } from "@/components/Badge";
 import ShareCardButton from "@/components/ShareCardButton";
 import { VerifyProof } from "@/components/VerifyProof";
 import { formatDateLabel, hostOf, safeHref } from "@/lib/format";
+import { videoEmbedUrl } from "@/lib/video";
 import * as store from "@/lib/store";
 import type { Folder, Profile, Proof } from "@/lib/types";
 import { useSession } from "@/lib/useArchiv";
@@ -220,6 +221,10 @@ export function ProofPageClient({
 
   const { proof, folder, profile, isOwner } = data;
   const verified = proof.verification.status === "verified";
+  const videoEmbed =
+    videoEmbedUrl(proof.mediaUrl) ??
+    proof.links.map((l) => videoEmbedUrl(l.url)).find((v) => v !== null) ??
+    null;
 
   return (
     <>
@@ -279,9 +284,19 @@ export function ProofPageClient({
               )}
             </div>
 
-            {/* Photo carousel */}
+            {/* Embedded video demo or photo carousel */}
             <div className="overflow-hidden rounded-3xl border" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
-              {photos.length > 0 ? (
+              {videoEmbed ? (
+                <div className="aspect-video w-full">
+                  <iframe
+                    src={videoEmbed.embedUrl}
+                    title={`${proof.title} — ${videoEmbed.label}`}
+                    className="h-full w-full"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              ) : photos.length > 0 ? (
                 <>
                   <div
                     className="scroll-row"

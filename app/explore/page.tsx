@@ -6,6 +6,7 @@ import { ArrowRight, CheckCircle2, Compass, Image as ImageIcon, Plus, Search, Sh
 import { TopBar, ThemeToggle } from "@/components/Chrome";
 import { buildFeed, FeedCard } from "@/components/FeedCard";
 import { ExploreReelsViewer } from "@/components/ExploreReelsViewer";
+import { getSeenProofIds, markProofSeen, rankExploreProofs } from "@/lib/rank";
 import { initials } from "@/lib/format";
 import * as store from "@/lib/store";
 import type { ExploreProof, PublicPerson } from "@/lib/types";
@@ -22,7 +23,13 @@ export default function ExplorePage() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterKind>("all");
+  const [sortBy, setSortBy] = useState<"top" | "newest">("top");
   const [reelIndex, setReelIndex] = useState<number | null>(null);
+  const [seenIds, setSeenIds] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    setSeenIds(getSeenProofIds());
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -53,12 +60,13 @@ export default function ExplorePage() {
   const verifiedTotal = useMemo(() => proofs.filter((p) => p.verified).length, [proofs]);
 
   const filteredProofs = useMemo(() => {
-    return proofs.filter((p) => {
+    const base = proofs.filter((p) => {
       if (filter === "verified" && !p.verified) return false;
       if (filter === "photos" && !p.photoUrl) return false;
       return true;
     });
-  }, [proofs, filter]);
+    return sortBy === "top" ? rankExploreProofs(base, seenIds) : base;
+  }, [proofs, filter, sortBy, seenIds]);
 
   const feed = useMemo(() => buildFeed(filteredProofs), [filteredProofs]);
   const faces = useMemo(() => {
@@ -166,11 +174,32 @@ export default function ExplorePage() {
               </button>
             );
           })}
-          {!loading && (
-            <span className="mono ml-auto text-[11px]" style={{ color: "var(--muted)" }}>
-              Showing {filteredProofs.length}
-            </span>
-          )}
+          <div className="ml-auto flex items-center gap-2">
+            <div
+              className="inline-flex rounded-full border p-0.5"
+              style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+            >
+              {(["top", "newest"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setSortBy(mode)}
+                  className="rounded-full px-3 py-1 text-[11.5px] font-semibold capitalize transition"
+                  style={{
+                    background: sortBy === mode ? "var(--peach)" : "transparent",
+                    color: sortBy === mode ? "var(--accent-deep)" : "var(--muted)",
+                  }}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+            {!loading && (
+              <span className="mono hidden text-[11px] sm:inline" style={{ color: "var(--muted)" }}>
+                {filteredProofs.length}
+              </span>
+            )}
+          </div>
         </div>
 
         {error && (
@@ -318,6 +347,8 @@ export default function ExplorePage() {
                       // Intercept card navigation on /explore to launch the vertical Reels viewer
                       if ((e.target as HTMLElement).closest("a")) {
                         e.preventDefault();
+                        markProofSeen(item.proof.id);
+                        setSeenIds((prev) => new Set(prev).add(item.proof.id));
                         setReelIndex(idx);
                       }
                     }}
@@ -331,6 +362,10 @@ export default function ExplorePage() {
                   proofs={filteredProofs}
                   avatars={faces}
                   startIndex={reelIndex}
+                  onSeen={(id) => {
+                    markProofSeen(id);
+                    setSeenIds((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
+                  }}
                   onClose={() => setReelIndex(null)}
                 />
               )}

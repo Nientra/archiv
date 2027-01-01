@@ -39,6 +39,17 @@ import { ProofCard } from "./ProofCard";
 import { StatsBlock } from "./StatsBlock";
 import { ActivityHeatmap } from "./ActivityHeatmap";
 import { DailyCheckIn } from "./DailyCheckIn";
+import { CustomLayoutBuilder } from "./CustomLayoutBuilder";
+import {
+  BentoProfileLayout,
+  EditorialProfileLayout,
+  MinimalIndexLayout,
+  SplitProfileLayout,
+  TemplatePickerBar,
+  loadSavedTemplate,
+  saveTemplate,
+  type PortfolioTemplate,
+} from "./ProfileLayouts";
 import ShareCardButton from "./ShareCardButton";
 import { BannerSheet, GoalSheet, IdentitySheet, LinksSheet, LookSheet, PhotoSheet } from "./EditSheets";
 import { CardSheet, FolderSheet, SectionMenuSheet, SectionSheet, ErrorLine } from "./Sheets";
@@ -136,6 +147,16 @@ export function ProfileView({
   const links = profile.links ?? [];
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   const [busy, setBusy] = useState("");
+  const [template, setTemplate] = useState<PortfolioTemplate>("classic");
+
+  useEffect(() => {
+    setTemplate(loadSavedTemplate(profile.username));
+  }, [profile.username]);
+
+  function changeTemplate(next: PortfolioTemplate) {
+    setTemplate(next);
+    saveTemplate(profile.username, next);
+  }
   // Adding a proof always goes through the one sheet at /add, which carries the
   // title, note, section and folder. A photo dropped on a section no longer
   // becomes a nameless, folder-less proof behind his back.
@@ -296,31 +317,120 @@ export function ProfileView({
     <span className="avatar">{initials(profile.name)}</span>
   );
 
+  const showCustomBg = template === "classic" && profile.background === "custom" && Boolean(profile.backgroundUrl);
+
   return (
     <div
       data-theme={profile.theme}
-      data-has-bg={profile.background === "custom" && profile.backgroundUrl ? "true" : undefined}
+      data-has-bg={showCustomBg ? "true" : undefined}
       className="profile-page relative pt-3 pb-2"
     >
-      {/* Full-page background: a fixed layer behind the whole profile, so the
-          background covers the viewport — including while scrolling — instead
-          of sitting only on this box. The content below sits above it. */}
-      <div
-        className={`profile-bg-layer ${bgClass}`}
-        data-strength={profile.backgroundStrength || "balanced"}
-        style={
-          profile.background === "custom" && profile.backgroundUrl
-            ? { backgroundImage: `url(${profile.backgroundUrl})` }
-            : undefined
-        }
-        aria-hidden="true"
-      />
+      {/* Full-page background: only rendered in Classic mode so flagship
+          templates (Midnight, Minimal, Editorial, Bento) keep pure contrast. */}
+      {template === "classic" && (
+        <div
+          className={`profile-bg-layer ${bgClass}`}
+          data-strength={profile.backgroundStrength || "balanced"}
+          style={
+            profile.background === "custom" && profile.backgroundUrl
+              ? { backgroundImage: `url(${profile.backgroundUrl})` }
+              : undefined
+          }
+          aria-hidden="true"
+        />
+      )}
       <div className="profile-body relative z-10 space-y-5">
+        {isOwner && (
+          <TemplatePickerBar
+            value={template}
+            onChange={changeTemplate}
+            onEditProfile={() => setSheet({ kind: "identity" })}
+            onEditPhoto={() => setSheet({ kind: "photo" })}
+            onEditLinks={() => setSheet({ kind: "links" })}
+            onAddSection={() => setSheet({ kind: "section" })}
+          />
+        )}
+
         {error && (
           <div className="px-4">
             <ErrorLine message={error} />
           </div>
         )}
+
+        {template === "custom" && (
+          <CustomLayoutBuilder bundle={bundle} isOwner={isOwner} />
+        )}
+        {template === "split" && (
+          <div className="px-2 sm:px-4">
+            <SplitProfileLayout
+              bundle={bundle}
+              isOwner={isOwner}
+              actions={{
+                onShare: share,
+                onEditIdentity: () => setSheet({ kind: "identity" }),
+                onEditPhoto: () => setSheet({ kind: "photo" }),
+                onEditLinks: () => setSheet({ kind: "links" }),
+                onAddSection: () => setSheet({ kind: "section" }),
+                onEditSection: (section) => setSheet({ kind: "menu", section }),
+                onAddFolder: (section) => setSheet({ kind: "folder", section }),
+              }}
+            />
+          </div>
+        )}
+        {template === "minimal" && (
+          <div className="px-2 sm:px-4">
+            <MinimalIndexLayout
+              bundle={bundle}
+              isOwner={isOwner}
+              actions={{
+                onShare: share,
+                onEditIdentity: () => setSheet({ kind: "identity" }),
+                onEditPhoto: () => setSheet({ kind: "photo" }),
+                onEditLinks: () => setSheet({ kind: "links" }),
+                onAddSection: () => setSheet({ kind: "section" }),
+                onEditSection: (section) => setSheet({ kind: "menu", section }),
+                onAddFolder: (section) => setSheet({ kind: "folder", section }),
+              }}
+            />
+          </div>
+        )}
+        {template === "editorial" && (
+          <div className="px-2 sm:px-4">
+            <EditorialProfileLayout
+              bundle={bundle}
+              isOwner={isOwner}
+              actions={{
+                onShare: share,
+                onEditIdentity: () => setSheet({ kind: "identity" }),
+                onEditPhoto: () => setSheet({ kind: "photo" }),
+                onEditLinks: () => setSheet({ kind: "links" }),
+                onAddSection: () => setSheet({ kind: "section" }),
+                onEditSection: (section) => setSheet({ kind: "menu", section }),
+                onAddFolder: (section) => setSheet({ kind: "folder", section }),
+              }}
+            />
+          </div>
+        )}
+        {template === "bento" && (
+          <div className="px-2 sm:px-4">
+            <BentoProfileLayout
+              bundle={bundle}
+              isOwner={isOwner}
+              actions={{
+                onShare: share,
+                onEditIdentity: () => setSheet({ kind: "identity" }),
+                onEditPhoto: () => setSheet({ kind: "photo" }),
+                onEditLinks: () => setSheet({ kind: "links" }),
+                onAddSection: () => setSheet({ kind: "section" }),
+                onEditSection: (section) => setSheet({ kind: "menu", section }),
+                onAddFolder: (section) => setSheet({ kind: "folder", section }),
+              }}
+            />
+          </div>
+        )}
+
+        {template === "classic" && (
+          <>
 
         {publicPreview && (
           <div
@@ -350,7 +460,10 @@ export function ProfileView({
 
         {/* ---------------------------------------------------------- banner */}
         <section className="banner rise mx-4 overflow-hidden">
-          <div className="banner-media">
+          <div
+            className="banner-media"
+            data-empty={profile.bannerUrl ? undefined : "true"}
+          >
             {profile.bannerUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={profile.bannerUrl} alt="" className="banner-img" />
@@ -800,6 +913,8 @@ export function ProfileView({
             {isOwner && <DailyCheckIn bundle={bundle} onLogged={onChange} />}
           </div>
         </section>
+          </>
+        )}
 
         {/* --------------------------------------------------------- sheets */}
         {sheet?.kind === "photo" && (

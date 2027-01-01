@@ -171,9 +171,21 @@ export function ProofCard({
 
   if (onOpen) {
     return (
-      <button type="button" onClick={() => onOpen(proof)} className={className} style={style}>
+      <article
+        role="button"
+        tabIndex={0}
+        onClick={() => onOpen(proof)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onOpen(proof);
+          }
+        }}
+        className={`${className} cursor-pointer`}
+        style={style}
+      >
         {inner}
-      </button>
+      </article>
     );
   }
   return (

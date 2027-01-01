@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { compressPhoto } from "@/lib/image";
 import { hostOf, todayIso } from "@/lib/format";
+import { videoEmbedUrl } from "@/lib/video";
 import * as store from "@/lib/store";
 import { verifyCertificate, verifyGithub, verifyLeetcode } from "@/lib/verify";
 import type { Folder, Section, Verification } from "@/lib/types";
@@ -111,6 +112,7 @@ export function AddProofForm({
   const [error, setError] = useState("");
 
   const detected = useMemo(() => detectLink(linkUrl), [linkUrl]);
+  const videoEmbed = useMemo(() => videoEmbedUrl(linkUrl), [linkUrl]);
   const sectionFolders = useMemo(
     () => (sectionId ? folders.filter((f) => f.sectionId === sectionId) : folders),
     [folders, sectionId],
@@ -283,6 +285,8 @@ export function AddProofForm({
         whatBuilt: whatBuilt.trim(),
         whatWentWrong: whatWentWrong.trim(),
         whatLearned: whatLearned.trim(),
+        mediaUrl: videoEmbed ? linkUrl.trim() : null,
+        mediaKind: videoEmbed ? "video" : null,
       });
 
       router.push(`/p/${proof.id}`);
@@ -342,7 +346,22 @@ export function AddProofForm({
           )}
         </div>
 
-        {detected && verification.status !== "verified" && (
+        {videoEmbed && (
+          <div className="space-y-2">
+            <span className="chip sage">{videoEmbed.label} detected · will embed on your proof</span>
+            <div className="aspect-video overflow-hidden rounded-2xl border" style={{ borderColor: "var(--line)" }}>
+              <iframe
+                src={videoEmbed.embedUrl}
+                title={videoEmbed.label}
+                className="h-full w-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          </div>
+        )}
+
+        {detected && !videoEmbed && verification.status !== "verified" && (
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             {detected.kind === "social" ? (
               <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>

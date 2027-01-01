@@ -728,6 +728,15 @@ html.dark .paper {
     linear-gradient(120deg, var(--peach), var(--panel-2));
   border-bottom: 1px solid var(--line);
 }
+/* When a custom background photo is set and no banner was uploaded, let the
+   background photo show cleanly through instead of painting a white box. */
+.profile-page[data-has-bg="true"] .banner-media[data-empty="true"] {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+.profile-page[data-has-bg="true"] .banner-media[data-empty="true"]::after {
+  content: none;
+}
 /* The banner frame is 3:1, and the file in it is 3:1 too: an upload that
    already matches is stored untouched, and one that does not is cropped by the
    person at upload. So cover here is an exact fit: the whole image, no zoom,

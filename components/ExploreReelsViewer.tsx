@@ -19,11 +19,13 @@ export function ExploreReelsViewer({
   proofs,
   avatars,
   startIndex,
+  onSeen,
   onClose,
 }: {
   proofs: ExploreProof[];
   avatars: Map<string, string | null>;
   startIndex: number;
+  onSeen?: (id: string) => void;
   onClose: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -36,6 +38,12 @@ export function ExploreReelsViewer({
     if (!el) return;
     el.scrollTop = startIndex * el.clientHeight;
   }, [startIndex]);
+
+  // Mark the currently visible reel as seen so future visits push it lower
+  useEffect(() => {
+    const current = proofs[activeIndex];
+    if (current) onSeen?.(current.id);
+  }, [activeIndex, proofs, onSeen]);
 
   // Lock background page scroll while viewer is open
   useEffect(() => {
