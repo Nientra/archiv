@@ -285,7 +285,7 @@ export default function ExplorePage() {
 
       {reelIndex !== null && (
         <ExploreReelsViewer
-          proofs={filteredProofs}
+          proofs={feed.map((item) => item.proof)}
           avatars={faces}
           startIndex={reelIndex}
           onSeen={(id) => {

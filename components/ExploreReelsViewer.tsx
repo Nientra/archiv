@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
   ChevronUp,
@@ -10,7 +11,6 @@ import {
   ExternalLink,
   Share2,
   User,
-  X,
 } from "lucide-react";
 import { formatDateLabel, initials } from "@/lib/format";
 import type { ExploreProof } from "@/lib/types";
@@ -32,20 +32,17 @@ export function ExploreReelsViewer({
   const [activeIndex, setActiveIndex] = useState(startIndex);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Scroll immediately to the tapped proof on open
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     el.scrollTop = startIndex * el.clientHeight;
   }, [startIndex]);
 
-  // Mark the currently visible reel as seen so future visits push it lower
   useEffect(() => {
     const current = proofs[activeIndex];
     if (current) onSeen?.(current.id);
   }, [activeIndex, proofs, onSeen]);
 
-  // Lock background page scroll while viewer is open
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -54,7 +51,6 @@ export function ExploreReelsViewer({
     };
   }, []);
 
-  // Keyboard navigation: ArrowUp, ArrowDown, Escape
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
@@ -86,42 +82,31 @@ export function ExploreReelsViewer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col"
-      style={{ background: "#07090e", color: "#f8fafc" }}
+      className="fixed inset-0 z-50 bg-[#050608] text-white"
       role="dialog"
       aria-modal="true"
-      aria-label="Proof reels viewer"
+      aria-label="Proof viewer"
     >
-      {/* Top floating bar */}
-      <div className="pointer-events-none fixed left-0 right-0 top-0 z-20 flex items-center justify-between px-4 py-3.5">
-        <span
-          className="pointer-events-auto rounded-full px-3 py-1 font-mono text-[11px] font-semibold backdrop-blur-md"
-          style={{ background: "rgba(15,23,42,0.65)", border: "1px solid rgba(255,255,255,0.14)" }}
-        >
-          {activeIndex + 1} / {proofs.length}
-        </span>
+      {/* Clean top-left back button — no "1 / 4" counter pill */}
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Back to Explore"
+        className="fixed left-3 top-3 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/80"
+        style={{ border: "1px solid rgba(255,255,255,0.14)" }}
+      >
+        <ArrowLeft size={19} />
+      </button>
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close viewer"
-          className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-md transition hover:scale-105"
-          style={{ background: "rgba(15,23,42,0.7)", border: "1px solid rgba(255,255,255,0.18)", color: "#fff" }}
-        >
-          <X size={18} />
-        </button>
-      </div>
-
-      {/* Desktop prev/next side controls */}
+      {/* Desktop up/down navigation buttons */}
       {proofs.length > 1 && (
-        <div className="fixed right-5 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-2 md:flex">
+        <div className="fixed right-5 top-1/2 z-30 hidden -translate-y-1/2 flex-col gap-2 md:flex">
           <button
             type="button"
             disabled={activeIndex === 0}
             onClick={() => scrollByOne(-1)}
             aria-label="Previous proof"
-            className="flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md transition disabled:opacity-30"
-            style={{ background: "rgba(15,23,42,0.7)", borderColor: "rgba(255,255,255,0.18)", color: "#fff" }}
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20 disabled:opacity-25"
           >
             <ChevronUp size={20} />
           </button>
@@ -130,22 +115,18 @@ export function ExploreReelsViewer({
             disabled={activeIndex >= proofs.length - 1}
             onClick={() => scrollByOne(1)}
             aria-label="Next proof"
-            className="flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md transition disabled:opacity-30"
-            style={{ background: "rgba(15,23,42,0.7)", borderColor: "rgba(255,255,255,0.18)", color: "#fff" }}
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20 disabled:opacity-25"
           >
             <ChevronDown size={20} />
           </button>
         </div>
       )}
 
-      {/* Vertical scroll-snap feed */}
+      {/* Full-screen vertical scroll-snap feed */}
       <div
         ref={containerRef}
-        className="h-screen w-full overflow-y-auto"
-        style={{
-          scrollSnapType: "y mandatory",
-          scrollbarWidth: "none",
-        }}
+        className="h-[100dvh] w-full overflow-y-auto"
+        style={{ scrollSnapType: "y mandatory", scrollbarWidth: "none" }}
         onScroll={(e) => {
           const el = e.currentTarget;
           if (el.clientHeight > 0) {
@@ -161,99 +142,77 @@ export function ExploreReelsViewer({
           return (
             <article
               key={proof.id}
-              className="relative flex h-screen w-full items-center justify-center px-3 py-14 sm:px-6"
+              className="relative flex h-[100dvh] w-full flex-col justify-between overflow-hidden bg-[#050608]"
               style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
             >
-              <div
-                className="relative flex h-full w-full max-w-[460px] flex-col justify-end overflow-hidden rounded-3xl border shadow-2xl lg:max-w-[760px]"
-                style={{
-                  borderColor: "rgba(255,255,255,0.12)",
-                  background: proof.photoUrl
-                    ? "#0b0f19"
-                    : "radial-gradient(500px 320px at 80% 15%, rgba(99,102,241,0.35), transparent 65%), radial-gradient(420px 300px at 15% 85%, rgba(16,185,129,0.22), transparent 60%), #111827",
-                }}
-              >
-                {proof.photoUrl && (
+              {/* Soft blurred ambient backdrop of the same photo (Instagram Story look) */}
+              {proof.photoUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={proof.photoUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-25 blur-3xl"
+                />
+              )}
+
+              {/* Media stage — flex-1, ALWAYS object-contain so certificates & decks NEVER crop */}
+              <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-2 pb-2 pt-14 sm:px-8">
+                {proof.photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={proof.photoUrl}
                     alt={proof.title}
-                    className="absolute inset-0 h-full w-full object-cover lg:object-contain"
+                    className="max-h-full max-w-full rounded-xl object-contain shadow-2xl"
                     loading="lazy"
                   />
-                )}
-
-                {/* Legibility scrim */}
-                <div
-                  className="absolute inset-0"
-                  style={{
-                    background:
-                      "linear-gradient(180deg, rgba(7,9,14,0.15) 0%, rgba(7,9,14,0.08) 40%, rgba(7,9,14,0.88) 100%)",
-                  }}
-                />
-
-                {/* Right floating reel action rail */}
-                <div className="absolute bottom-24 right-3.5 z-10 flex flex-col items-center gap-3">
-                  <Link
-                    href={`/u/${proof.ownerUsername}`}
-                    title={`View @${proof.ownerUsername}`}
-                    className="flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md transition hover:scale-105"
-                    style={{ background: "rgba(15,23,42,0.65)", borderColor: "rgba(255,255,255,0.2)", color: "#fff" }}
-                  >
-                    <User size={18} />
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => void shareProof(proof.id)}
-                    title="Copy proof link"
-                    aria-label="Share proof"
-                    className="flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md transition hover:scale-105"
-                    style={{ background: "rgba(15,23,42,0.65)", borderColor: "rgba(255,255,255,0.2)", color: "#fff" }}
-                  >
-                    {copiedId === proof.id ? <Check size={18} style={{ color: "#34d399" }} /> : <Share2 size={18} />}
-                  </button>
-                  <Link
-                    href={`/p/${proof.id}`}
-                    title="Open full proof page"
-                    aria-label="Open full proof"
-                    className="flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md transition hover:scale-105"
-                    style={{ background: "rgba(99,102,241,0.88)", borderColor: "rgba(255,255,255,0.28)", color: "#fff" }}
-                  >
-                    <ExternalLink size={17} />
-                  </Link>
-                </div>
-
-                {/* Bottom info overlay */}
-                <div className="relative z-10 space-y-2.5 p-5 pr-16">
-                  <Link href={`/u/${proof.ownerUsername}`} className="inline-flex items-center gap-2.5">
-                    {avatar ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={avatar} alt={proof.ownerName} className="h-9 w-9 rounded-full border border-white/30 object-cover" />
-                    ) : (
-                      <span
-                        className="flex h-9 w-9 items-center justify-center rounded-full text-[12px] font-bold"
-                        style={{ background: "#4f46e5", color: "#fff" }}
-                      >
-                        {initials(proof.ownerName || proof.ownerUsername)}
-                      </span>
+                ) : (
+                  <div className="max-w-[520px] px-6 text-center">
+                    <h2 className="text-[28px] font-bold leading-tight text-white sm:text-[36px]">
+                      {proof.title}
+                    </h2>
+                    {proof.description && (
+                      <p className="mt-3 text-[15px] leading-relaxed text-white/75">
+                        {proof.description}
+                      </p>
                     )}
-                    <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-semibold leading-tight text-white">
-                        {proof.ownerName}
-                      </p>
-                      <p className="font-mono text-[10px] text-white/70">
-                        @{proof.ownerUsername} · {formatDateLabel(proof.date)}
-                      </p>
-                    </div>
-                  </Link>
+                  </div>
+                )}
+              </div>
 
-                  <div>
+              {/* Clean bottom footer bar — sits BELOW the media so text NEVER covers images */}
+              <div
+                className="relative z-20 flex items-end justify-between gap-3 border-t border-white/10 bg-[#0b0d12]/90 px-4 pb-6 pt-3.5 backdrop-blur-md sm:px-8"
+                style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
+              >
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/u/${proof.ownerUsername}`}
+                      className="inline-flex items-center gap-2 hover:underline"
+                    >
+                      {avatar ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={avatar} alt={proof.ownerName} className="h-7 w-7 rounded-full object-cover ring-1 ring-white/25" />
+                      ) : (
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white">
+                          {initials(proof.ownerName || proof.ownerUsername)}
+                        </span>
+                      )}
+                      <span className="text-[13px] font-semibold text-white">
+                        {proof.ownerName}
+                      </span>
+                    </Link>
+
+                    <span className="font-mono text-[10.5px] text-white/55">
+                      · {formatDateLabel(proof.date)}
+                    </span>
+
                     <span
-                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
                       style={{
-                        background: proof.verified ? "rgba(16,185,129,0.22)" : "rgba(255,255,255,0.14)",
-                        color: proof.verified ? "#6ee7b7" : "#e2e8f0",
-                        border: proof.verified ? "1px solid rgba(52,211,153,0.4)" : "1px solid rgba(255,255,255,0.22)",
+                        background: proof.verified ? "rgba(34,197,94,0.18)" : "rgba(255,255,255,0.12)",
+                        color: proof.verified ? "#4ade80" : "#e2e8f0",
                       }}
                     >
                       {proof.verified ? <Check size={10} strokeWidth={3} /> : <Circle size={8} />}
@@ -261,18 +220,44 @@ export function ExploreReelsViewer({
                     </span>
                   </div>
 
-                  <h2 className="text-[20px] font-bold leading-snug text-white">{proof.title}</h2>
-                  {proof.description && (
-                    <p className="line-clamp-3 text-[13px] leading-relaxed text-white/80">
+                  {proof.photoUrl && (
+                    <h2 className="line-clamp-2 text-[16px] font-bold leading-snug text-white">
+                      {proof.title}
+                    </h2>
+                  )}
+                  {proof.photoUrl && proof.description && (
+                    <p className="line-clamp-2 text-[12.5px] leading-relaxed text-white/70">
                       {proof.description}
                     </p>
                   )}
+                </div>
 
+                {/* Compact clean icon rail aligned cleanly at bottom-right */}
+                <div className="flex shrink-0 items-center gap-2">
+                  <Link
+                    href={`/u/${proof.ownerUsername}`}
+                    title={`View @${proof.ownerUsername}`}
+                    aria-label="View profile"
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+                  >
+                    <User size={17} />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void shareProof(proof.id)}
+                    title="Copy proof link"
+                    aria-label="Share proof"
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+                  >
+                    {copiedId === proof.id ? <Check size={17} className="text-emerald-400" /> : <Share2 size={17} />}
+                  </button>
                   <Link
                     href={`/p/${proof.id}`}
-                    className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-indigo-300 hover:underline"
+                    title="Open full proof"
+                    aria-label="Open full proof"
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-white transition hover:bg-blue-500"
                   >
-                    Open full proof <ExternalLink size={12} />
+                    <ExternalLink size={16} />
                   </Link>
                 </div>
               </div>
