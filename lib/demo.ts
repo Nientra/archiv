@@ -311,6 +311,15 @@ export interface ProofInput {
   pinned?: boolean;
   visibility?: Visibility;
   verification?: Verification;
+  skills?: string[];
+  whatBuilt?: string;
+  whatWentWrong?: string;
+  whatLearned?: string;
+  mediaUrl?: string | null;
+  mediaKind?: "video" | "audio" | null;
+  beforeAfter?: Proof["beforeAfter"];
+  reviewRequested?: boolean;
+  endorsements?: Proof["endorsements"];
 }
 
 export async function addProof(_userId: string, input: ProofInput): Promise<Proof> {
@@ -329,6 +338,15 @@ export async function addProof(_userId: string, input: ProofInput): Promise<Proo
     visibility: input.visibility ?? "private",
     verification: input.verification ?? { status: "self" },
     createdAt: new Date().toISOString(),
+    skills: input.skills ?? [],
+    whatBuilt: input.whatBuilt ?? "",
+    whatWentWrong: input.whatWentWrong ?? "",
+    whatLearned: input.whatLearned ?? "",
+    mediaUrl: input.mediaUrl ?? null,
+    mediaKind: input.mediaKind ?? null,
+    beforeAfter: input.beforeAfter ?? null,
+    reviewRequested: input.reviewRequested ?? false,
+    endorsements: input.endorsements ?? [],
   };
   state.proofs.push(proof);
   save(state);

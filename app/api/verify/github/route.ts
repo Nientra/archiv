@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { clientKey, tooManyAttempts } from "@/lib/server";
 
 // Fetches public facts from GitHub so a proof can carry a real source.
 // No token, no user data: only public repositories, read-only.
@@ -27,6 +28,9 @@ function normalise(input: string): string | null {
 }
 
 export async function POST(request: Request) {
+  if (tooManyAttempts(`verify-gh|${clientKey(request)}`)) {
+    return NextResponse.json({ error: "Too many verification checks. Try again shortly." }, { status: 429 });
+  }
   let body: { repo?: string };
   try {
     body = await request.json();

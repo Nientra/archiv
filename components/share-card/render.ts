@@ -411,7 +411,7 @@ function drawBase(ctx: CanvasRenderingContext2D, t: CardTheme, m: CardModel) {
   ctx.textBaseline = "middle";
   ctx.font = `700 44px ${SANS}`;
   setSpacing(ctx, 7);
-  ctx.fillText("ARCHIV", W / 2, BAND_H / 2 - 14);
+  ctx.fillText("ARCHIVV", W / 2, BAND_H / 2 - 14);
   setSpacing(ctx, 0);
   ctx.font = `italic 400 29px ${SERIF}`;
   ctx.globalAlpha = 0.9;
@@ -747,7 +747,7 @@ function drawPhoto(ctx: CanvasRenderingContext2D, m: CardModel, t: CardTheme, qr
   setSpacing(ctx, 9);
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText("ARCHIV", padX + 26, 73);
+  ctx.fillText("ARCHIVV", padX + 26, 73);
   ctx.textAlign = "right";
   ctx.fillStyle = "rgba(255,255,255,0.62)";
   ctx.font = `600 19px ${SANS}`;
@@ -875,7 +875,7 @@ function drawGrid(ctx: CanvasRenderingContext2D, m: CardModel, t: CardTheme, qr:
   setSpacing(ctx, 9);
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText("ARCHIV", pad + 26, 73);
+  ctx.fillText("ARCHIVV", pad + 26, 73);
   ctx.textAlign = "right";
   ctx.fillStyle = t.muted;
   ctx.font = `600 19px ${SANS}`;
@@ -1094,7 +1094,7 @@ function drawPoster(ctx: CanvasRenderingContext2D, m: CardModel, t: CardTheme, q
   setSpacing(ctx, 10);
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  ctx.fillText("ARCHIV", W - 70, 54);
+  ctx.fillText("ARCHIVV", W - 70, 54);
 
   ctx.save();
   ctx.translate(44, 980);
@@ -1258,7 +1258,7 @@ function drawReceipt(ctx: CanvasRenderingContext2D, m: CardModel, t: CardTheme, 
   ctx.fillStyle = t.ink;
   ctx.font = `700 26px ${MONO}`;
   setSpacing(ctx, 2);
-  ctx.fillText("ARCHIV", padX, top + 76);
+  ctx.fillText("ARCHIVV", padX, top + 76);
   ctx.textAlign = "right";
   ctx.fillStyle = t.muted;
   ctx.font = `500 20px ${MONO}`;

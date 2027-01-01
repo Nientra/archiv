@@ -53,12 +53,13 @@ export async function POST(req: Request) {
 
   const started = Date.now();
   const authEmail = byUsername ? `${requested}@users.archiv.invalid` : email;
+  const requireConfirm = process.env.REQUIRE_EMAIL_CONFIRM === "true";
   const { data: created, error } = await admin.auth.admin.createUser({
     email: authEmail,
     password,
-    // No email-confirmation hop: the address is confirmed at creation, so the
-    // person is signed in the moment they finish the form.
-    email_confirm: true,
+    // Username-only accounts have no real email to verify; email accounts
+    // respect REQUIRE_EMAIL_CONFIRM=true when enabled in production.
+    email_confirm: byUsername || !requireConfirm,
     // needs_onboarding keeps a half-finished sign-up honest: whoever drops out
     // before picking a handle is sent back into onboarding next time.
     user_metadata: {

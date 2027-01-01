@@ -4,37 +4,52 @@
 
 /* ---------------------------------------------------------------- tokens */
 :root {
-  --bg: #fdf6ec;
-  --panel: #fffdf8;
-  --panel-2: #fdf1e0;
-  --text: #2c1a12;
-  --text-soft: #54382a;
-  --muted: #8a6a52;
-  --muted-2: #a8846a;
-  --line: #f0ddc4;
-  --line-2: #e6d0b4;
-  --accent: #e07a3f;
-  --accent-deep: #d96f2a;
-  --peach: #fdeede;
-  --sage: #5d9151;
-  --sage-bg: #eef4e8;
-  --sage-line: #cfdfc4;
-  --sage-ink: #4c7a3f;
-  --chrome: #fffdf8;
-  --chrome-text: #2c1a12;
-  --shadow-card: 0 12px 26px -24px rgba(150, 90, 50, 0.95);
-  /* The ink that sits on an accent fill. Dark mode's accent is a light
-     orange, so white text on it measured 1.5:1; the token flips to dark ink
-     there instead. */
-  --on-accent: #fffdf8;
-  --shadow-warm: 0 10px 22px -12px rgba(200, 110, 55, 0.85);
+  --bg: #f6f7fb;
+  --panel: #ffffff;
+  --panel-2: #f1f3f9;
+  --text: #0f172a;
+  --text-soft: #334155;
+  --muted: #64748b;
+  --muted-2: #94a3b8;
+  --line: #e2e8f0;
+  --line-2: #cbd5e1;
+  --accent: #4f46e5;
+  --accent-deep: #4338ca;
+  --peach: #eef2ff;
+  --sage: #10b981;
+  --sage-bg: #ecfdf5;
+  --sage-line: #a7f3d0;
+  --sage-ink: #047857;
+  --chrome: rgba(255, 255, 255, 0.82);
+  --chrome-text: #0f172a;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+  --on-accent: #ffffff;
+  --shadow-warm: 0 8px 20px -8px rgba(79, 70, 229, 0.55);
 }
 
-/* Dark is for the app chrome only. The profile and proof pages stay on paper. */
+/* Full modern dark mode (Obsidian Studio) */
 .dark {
-  --chrome: #241a13;
-  --chrome-text: #f7ead9;
-  --line: #4d382a;
+  --bg: #090b10;
+  --panel: #111520;
+  --panel-2: #171c2b;
+  --text: #f1f5f9;
+  --text-soft: #cbd5e1;
+  --muted: #94a3b8;
+  --muted-2: #64748b;
+  --line: #1e2536;
+  --line-2: #2c354c;
+  --accent: #6366f1;
+  --accent-deep: #818cf8;
+  --peach: rgba(99, 102, 241, 0.14);
+  --sage: #10b981;
+  --sage-bg: rgba(16, 185, 129, 0.12);
+  --sage-line: rgba(16, 185, 129, 0.28);
+  --sage-ink: #34d399;
+  --chrome: rgba(13, 17, 26, 0.82);
+  --chrome-text: #f1f5f9;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 14px 34px -18px rgba(0, 0, 0, 0.75);
+  --on-accent: #ffffff;
+  --shadow-warm: 0 10px 24px -10px rgba(99, 102, 241, 0.65);
 }
 
 /* The warm paper surface the profile and proof pages render on. The palette
@@ -54,27 +69,35 @@ body {
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  font-family: var(--font-sans, "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   -webkit-font-smoothing: antialiased;
 }
 
 .paper {
   background:
-    radial-gradient(760px 340px at 88% -6%, rgba(249, 196, 158, 0.5), transparent 62%),
-    radial-gradient(620px 320px at -12% 14%, rgba(211, 226, 200, 0.45), transparent 58%),
-    radial-gradient(700px 420px at 50% 108%, rgba(242, 205, 126, 0.3), transparent 62%),
-    #fdf6ec;
+    radial-gradient(900px 420px at 85% -8%, rgba(99, 102, 241, 0.14), transparent 62%),
+    radial-gradient(760px 380px at -10% 12%, rgba(16, 185, 129, 0.10), transparent 58%),
+    radial-gradient(700px 420px at 50% 108%, rgba(56, 189, 248, 0.10), transparent 62%),
+    var(--bg);
   color: var(--text);
   min-height: 100%;
 }
 
+html.dark .paper {
+  background:
+    radial-gradient(900px 440px at 85% -10%, rgba(99, 102, 241, 0.22), transparent 60%),
+    radial-gradient(760px 400px at -8% 15%, rgba(16, 185, 129, 0.13), transparent 58%),
+    radial-gradient(760px 440px at 50% 110%, rgba(56, 189, 248, 0.10), transparent 62%),
+    var(--bg);
+}
+
 .serif {
-  font-family: Georgia, "Times New Roman", "Noto Serif", serif;
-  letter-spacing: -0.012em;
+  font-family: var(--font-sans, "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  letter-spacing: -0.028em;
 }
 
 .mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, "IBM Plex Mono", monospace;
+  font-family: var(--font-mono, "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace);
 }
 
 /* ------------------------------------------------------------- structure */
@@ -82,15 +105,19 @@ body {
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
-  /* The raised add button in the tab bar needs room underneath. */
-  padding-bottom: 104px;
+  /* Extra safe-area room for the mobile bottom tab bar and home indicator. */
+  padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px));
 }
 
 .card {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 20px;
   box-shadow: var(--shadow-card);
+  transition: transform 160ms ease, box-shadow 200ms ease, border-color 160ms ease;
+}
+.card:hover {
+  border-color: var(--line-2);
 }
 
 .label {
@@ -161,8 +188,8 @@ body {
   color: var(--sage-ink);
 }
 .badge.self {
-  background: rgba(253, 246, 236, 0.9);
-  border: 1px dashed #dfc5a6;
+  background: var(--panel-2);
+  border: 1px solid var(--line-2);
   color: var(--muted);
 }
 .badge .src {
@@ -240,8 +267,12 @@ body {
 .btn.fill {
   border: none;
   color: var(--on-accent);
-  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 62%, #ffffff), var(--accent) 55%, var(--accent-deep));
+  background: linear-gradient(120deg, #4f46e5, #6366f1 55%, #7c3aed);
   box-shadow: var(--shadow-warm);
+}
+.btn.fill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px -8px rgba(79, 70, 229, 0.65);
 }
 .btn.small {
   height: 34px;
@@ -279,9 +310,9 @@ body {
 }
 
 .avatar-ring {
-  padding: 2px;
+  padding: 2.5px;
   border-radius: 999px;
-  background: linear-gradient(140deg, #f6a97a, #e07a3f 45%, #c9a2d6 78%, #a9c79b);
+  background: linear-gradient(135deg, #4f46e5, #8b5cf6 52%, #06b6d4);
   display: inline-flex;
   flex: 0 0 auto;
 }
@@ -289,30 +320,30 @@ body {
   width: 64px;
   height: 64px;
   border-radius: 999px;
-  background: #fdf1e0;
-  border: 2px solid #fffdf8;
+  background: var(--panel-2);
+  border: 2px solid var(--panel);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 23px;
-  font-weight: 600;
-  color: #6f4f3a;
+  font-family: var(--font-sans, "Plus Jakarta Sans", sans-serif);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--accent);
   object-fit: cover;
 }
 
 .progress {
-  height: 5px;
+  height: 6px;
   border-radius: 999px;
-  background: #faecd7;
+  background: var(--panel-2);
   overflow: hidden;
-  border: 1px solid #f4e0c6;
+  border: 1px solid var(--line);
 }
 .progress > i {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #f6a97a, #ef8f57 60%, #e07a3f);
+  background: linear-gradient(90deg, #4f46e5, #7c3aed 60%, #06b6d4);
 }
 
 /* ------------------------------------------------------------------ chrome */
@@ -337,20 +368,21 @@ body {
   color: inherit;
 }
 .brand .mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, #f6a97a, #e07a3f);
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fffdf8;
-  box-shadow: 0 4px 12px -5px rgba(180, 110, 60, 0.55);
+  color: #ffffff;
+  box-shadow: 0 6px 16px -6px rgba(79, 70, 229, 0.65);
 }
 .brand .word {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 19px;
-  font-weight: 600;
+  font-family: var(--font-sans, "Plus Jakarta Sans", sans-serif);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
 }
 
 .tabbar {
@@ -464,11 +496,11 @@ body {
 /* Four presets, each with a light and a dark palette. The warm paper default
    is the first one, so a profile that never picks a theme looks unchanged. */
 [data-theme="warm"] {
-  --bg: #fdf6ec; --panel: #fffdf8; --panel-2: #fdf1e0;
-  --text: #2c1a12; --text-soft: #54382a; --muted: #8a6a52; --muted-2: #a8846a;
-  --line: #f0ddc4; --line-2: #e6d0b4;
-  --accent: #e07a3f; --accent-deep: #d96f2a; --peach: #fdeede;
-  --sage: #5d9151; --sage-bg: #eef4e8; --sage-line: #cfdfc4; --sage-ink: #4c7a3f;
+  --bg: #f6f7fb; --panel: #ffffff; --panel-2: #f1f3f9;
+  --text: #0f172a; --text-soft: #334155; --muted: #64748b; --muted-2: #94a3b8;
+  --line: #e2e8f0; --line-2: #cbd5e1;
+  --accent: #4f46e5; --accent-deep: #4338ca; --peach: #eef2ff;
+  --sage: #10b981; --sage-bg: #ecfdf5; --sage-line: #a7f3d0; --sage-ink: #047857;
 }
 [data-theme="slate"] {
   --bg: #f4f6fa; --panel: #ffffff; --panel-2: #eef2f8;
@@ -595,18 +627,67 @@ body {
 
 /* ---------------------------------------------------------------- desktop */
 @media (min-width: 900px) {
-  /* The profile is a page, not a phone column: it uses the width it is given,
-     and the rows reflow into as many columns as fit. */
-  .shell { max-width: 100%; padding: 0 24px 40px; }
+  /* Centered editorial container: generous width on PC without awkward edge-to-edge stretching. */
+  .shell { max-width: 1180px; margin: 0 auto; padding: 0 32px 64px; }
   .row {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     overflow: visible;
     padding: 2px 16px 4px;
     align-items: stretch;
   }
   .row > * { width: auto !important; max-width: 100%; }
-  .tabbar { max-width: 100%; }
+  .topbar {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 12px 16px;
+    border-radius: 0 0 18px 18px;
+  }
+  /* Move primary navigation into the top bar on PC; hide the mobile bottom pill. */
+  .tabbar { display: none !important; }
+  .desktop-nav { display: flex !important; align-items: center; gap: 4px; }
+  .card { transition: transform 140ms ease, box-shadow 180ms ease, border-color 140ms ease; }
+  .card:hover { border-color: var(--line-2); }
+}
+
+.desktop-nav { display: none; }
+.desktop-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.desktop-nav-link:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.desktop-nav-link.on {
+  background: var(--peach);
+  color: var(--accent-deep);
+}
+.desktop-nav-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 15px;
+  margin-left: 6px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #ffffff;
+  background: linear-gradient(120deg, #4f46e5, #6366f1 55%, #7c3aed);
+  box-shadow: var(--shadow-warm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.desktop-nav-cta:hover {
+  transform: translateY(-1px);
 }
 
 
@@ -628,10 +709,10 @@ body {
   width: 52px; height: 52px; flex: 0 0 auto;
   margin-top: -20px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #f6a97a, #e07a3f 55%, var(--accent-deep));
-  color: #fffdf8;
+  background: linear-gradient(135deg, #4f46e5, #6366f1 55%, #7c3aed);
+  color: #ffffff;
   border: 4px solid var(--bg);
-  box-shadow: 0 14px 26px -12px rgba(200, 110, 55, 0.9);
+  box-shadow: 0 12px 24px -10px rgba(79, 70, 229, 0.75);
   text-decoration: none;
 }
 .tab-add { color: var(--on-accent); }
@@ -788,44 +869,10 @@ body {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
-/* Desktop: the page fills the window, but the small header rows keep a
-   readable measure instead of stretching into empty space. */
+/* Desktop: the page fills the window, keeping stat rows balanced. */
 @media (min-width: 900px) {
-  .stat-row { max-width: 620px; }
-  .action-row { max-width: 620px; }
-
-  /* A full-width strip left the three icons stranded in the far corners of a
-     wide window. On a desktop the bar becomes one compact floating pill. */
-  .tabbar {
-    left: 50%;
-    right: auto;
-    bottom: 18px;
-    transform: translateX(-50%);
-    width: min(480px, calc(100vw - 48px));
-    justify-content: space-around;
-    gap: 4px;
-    padding: 8px 14px;
-    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--panel) 92%, transparent);
-    box-shadow: 0 14px 34px rgba(60, 40, 20, 0.16);
-  }
-  .tabbar .tab {
-    flex-direction: row;
-    align-items: center;
-    gap: 7px;
-    padding: 7px 16px;
-    border-radius: 999px;
-    font-size: 12px;
-  }
-  .tabbar .tab.on {
-    background: color-mix(in srgb, var(--peach) 92%, transparent);
-  }
-  .tabbar .tab-add {
-    width: 44px;
-    height: 44px;
-    margin-top: 0;
-  }
+  .stat-row { max-width: 760px; }
+  .action-row { max-width: 760px; }
 }
 
 /* ------------------------------------------- readable over a background photo
@@ -895,14 +942,14 @@ body {
    carry no theme keep the old dark chrome when dark is switched on. */
 .dark:not([data-theme]) .topbar,
 .dark:not([data-theme]) .tabbar {
-  background: color-mix(in srgb, var(--chrome) 92%, transparent);
-  border-color: rgba(77, 56, 42, 0.9);
+  background: color-mix(in srgb, var(--chrome) 88%, transparent);
+  border-color: var(--line);
   color: var(--chrome-text);
 }
 .dark:not([data-theme]) .brand .word { color: var(--chrome-text); }
-.dark:not([data-theme]) .tab { color: #bda48e; }
-.dark:not([data-theme]) .tab.on { color: #f0a06a; }
-.dark:not([data-theme]) .topbar-avatar { border-color: #5c4534; background: #33251a; color: var(--chrome-text); }
+.dark:not([data-theme]) .tab { color: var(--muted); }
+.dark:not([data-theme]) .tab.on { color: var(--accent-deep); }
+.dark:not([data-theme]) .topbar-avatar { border-color: var(--line-2); background: var(--panel-2); color: var(--chrome-text); }
 
 /* Muted text must stay readable on a dark surface: the small meta lines on a
    proof card (handle · date) and every other muted label were too dim. */
@@ -1246,7 +1293,13 @@ html.dark .profile-page[data-has-bg="true"] .name-block {
   border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 
-.feed { display: flex; flex-direction: column; gap: 12px; }
+.feed { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 720px) {
+  .feed { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+}
+@media (min-width: 1100px) {
+  .feed { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+}
 .feed-card {
   display: flex; flex-direction: column; gap: 8px;
   padding: 12px 13px 13px;

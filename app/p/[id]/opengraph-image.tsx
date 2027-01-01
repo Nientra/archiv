@@ -18,13 +18,13 @@ export default async function OgImage({ params }: { params: { id: string } }) {
   const proof = await fetchProof(params.id ?? "").catch(() => null);
 
   const title = proof?.title ?? "A proof on Archiv";
-  const author = proof ? proof.ownerName || `@${proof.ownerUsername}` : "Archiv";
+  const author = proof ? proof.ownerName || `@${proof.ownerUsername}` : "Archivv";
   const description = proof?.description
     ? proof.description.length > 130
       ? `${proof.description.slice(0, 129)}…`
       : proof.description
     : "Folders of what I am learning, with proofs that name their source.";
-  const badge = proof ? (proof.verified ? "✓ Verified" : "Self-attested") : "Archiv";
+  const badge = proof ? (proof.verified ? "✓ Verified" : "Self-attested") : "Archivv";
 
   return new ImageResponse(
     (
@@ -52,7 +52,7 @@ export default async function OgImage({ params }: { params: { id: string } }) {
             color: ACCENT,
           }}
         >
-          ARCHIV
+          ARCHIVV
           <span style={{ fontSize: 22, letterSpacing: 0, fontWeight: 400, color: MUTED, fontStyle: "italic", fontFamily: "Georgia, serif" }}>
             your learning, archived
           </span>

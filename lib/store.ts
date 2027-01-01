@@ -170,6 +170,15 @@ export interface NewProof {
   pinned: boolean;
   visibility: Visibility;
   verification: Verification;
+  skills?: string[];
+  whatBuilt?: string;
+  whatWentWrong?: string;
+  whatLearned?: string;
+  mediaUrl?: string | null;
+  mediaKind?: "video" | "audio" | null;
+  beforeAfter?: Proof["beforeAfter"];
+  reviewRequested?: boolean;
+  endorsements?: Proof["endorsements"];
 }
 
 export async function addProof(userId: string, input: NewProof): Promise<Proof> {
@@ -229,4 +238,75 @@ export async function isFollowing(viewerId: string | null, username: string): Pr
 
 export async function toggleFollow(viewerId: string, username: string): Promise<boolean> {
   return live() ? sb.toggleFollow(viewerId, username) : demo.toggleFollow(viewerId, username);
+}
+
+// --------------------------------------------------------- safety & feedback
+
+export async function submitReport(proofId: string, reason: string): Promise<void> {
+  if (live()) return sb.submitReport(proofId, reason);
+  if (typeof window !== "undefined") {
+    const list = JSON.parse(window.localStorage.getItem("archiv-reports") || "[]") as unknown[];
+    list.push({ proofId, reason, at: new Date().toISOString() });
+    window.localStorage.setItem("archiv-reports", JSON.stringify(list));
+  }
+}
+
+export async function submitFeedback(message: string, page: string): Promise<void> {
+  if (live()) return sb.submitFeedback(message, page);
+  if (typeof window !== "undefined") {
+    const list = JSON.parse(window.localStorage.getItem("archiv-feedback") || "[]") as unknown[];
+    list.push({ message, page, at: new Date().toISOString() });
+    window.localStorage.setItem("archiv-feedback", JSON.stringify(list));
+  }
+}
+
+export async function loadProofNotes(
+  proofId: string,
+): Promise<{ id: string; authorName: string; role: string; note: string; createdAt: string }[]> {
+  if (live()) return sb.loadProofNotes(proofId);
+  if (typeof window === "undefined") return [];
+  try {
+    const all = JSON.parse(window.localStorage.getItem("archiv-proof-notes-v1") || "{}") as Record<
+      string,
+      { id: string; authorName: string; role: string; note: string; createdAt: string }[]
+    >;
+    return all[proofId] ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function addProofNote(
+  proofId: string,
+  input: { authorName: string; role: string; note: string },
+): Promise<{ id: string; authorName: string; role: string; note: string; createdAt: string }> {
+  if (live()) return sb.addProofNote(proofId, input);
+  const entry = {
+    id: `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    authorName: input.authorName.trim().slice(0, 40) || "Anonymous",
+    role: input.role.trim().slice(0, 24) || "Peer",
+    note: input.note.trim().slice(0, 280),
+    createdAt: new Date().toISOString(),
+  };
+  if (typeof window !== "undefined") {
+    const all = JSON.parse(window.localStorage.getItem("archiv-proof-notes-v1") || "{}") as Record<
+      string,
+      typeof entry[]
+    >;
+    all[proofId] = [...(all[proofId] ?? []), entry];
+    window.localStorage.setItem("archiv-proof-notes-v1", JSON.stringify(all));
+  }
+  return entry;
+}
+
+export async function deleteProofNote(proofId: string, noteId: string): Promise<void> {
+  if (live()) return sb.deleteProofNote(noteId);
+  if (typeof window !== "undefined") {
+    const all = JSON.parse(window.localStorage.getItem("archiv-proof-notes-v1") || "{}") as Record<
+      string,
+      { id: string }[]
+    >;
+    all[proofId] = (all[proofId] ?? []).filter((n) => n.id !== noteId);
+    window.localStorage.setItem("archiv-proof-notes-v1", JSON.stringify(all));
+  }
 }

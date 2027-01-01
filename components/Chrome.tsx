@@ -124,6 +124,9 @@ export function TopBar({
   title?: string;
   right?: React.ReactNode;
 }) {
+  const pathname = usePathname();
+  const isOn = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
   return (
     <header className="topbar">
       <div className="flex min-w-0 items-center gap-2">
@@ -137,12 +140,31 @@ export function TopBar({
             <span className="mark">
               <BookOpenText size={16} />
             </span>
-            <span className="word">Archiv</span>
+            <span className="word">Archivv</span>
           </Link>
         )}
       </div>
+
+      <nav className="desktop-nav" aria-label="Primary">
+        <Link href="/explore" className={`desktop-nav-link ${isOn("/explore") ? "on" : ""}`}>
+          Explore
+        </Link>
+        <Link href="/days" className={`desktop-nav-link ${isOn("/days") ? "on" : ""}`}>
+          Days
+        </Link>
+        <Link href="/tools" className={`desktop-nav-link ${isOn("/tools") ? "on" : ""}`}>
+          Tools
+        </Link>
+        <Link href="/challenges" className={`desktop-nav-link ${isOn("/challenges") ? "on" : ""}`}>
+          Challenges
+        </Link>
+        <Link href="/add" className="desktop-nav-cta">
+          <Plus size={14} strokeWidth={2.5} />
+          Add proof
+        </Link>
+      </nav>
+
       <div className="flex items-center gap-2">
-        {/* Search belongs to the app, not to one page: every route gets it. */}
         <Link
           href="/search"
           className="topbar-icon"

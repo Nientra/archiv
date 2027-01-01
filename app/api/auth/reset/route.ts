@@ -7,7 +7,8 @@ import { adminClient, anonClient, clientKey, jsonError, tooManyAttempts } from "
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as { email?: string; username?: string };
   const identifier = (body.email ?? body.username ?? "").trim().toLowerCase();
-  const origin = new URL(req.url).origin;
+  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
+  const origin = configuredOrigin || new URL(req.url).origin;
 
   if (tooManyAttempts(`reset|${clientKey(req)}`)) {
     return jsonError("Too many attempts. Try again in a few minutes.", 429);

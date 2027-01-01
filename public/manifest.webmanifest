@@ -1,0 +1,25 @@
+{
+  "name": "Archivv — your learning, archived",
+  "short_name": "Archivv",
+  "description": "A folder-first personal learning portfolio where every proof names its source.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f7fb",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "share_target": {
+    "action": "/add",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "notes",
+      "url": "url"
+    }
+  }
+}

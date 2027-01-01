@@ -287,7 +287,7 @@ export default function OnboardingPage() {
                 className="mt-1.5 text-[11px]"
                 style={{ color: handleHint.tone === "bad" ? "#a32d2d" : handleHint.tone === "good" ? "var(--sage-ink)" : "var(--muted-2)" }}
               >
-                {handleHint.text || `archiv-drab.vercel.app/u/${handle || profile.username}`}
+                {handleHint.text || `${process.env.NEXT_PUBLIC_APP_URL?.replace(/^https?:\/\//, "") || "your-site"}/u/${handle || profile.username}`}
               </p>
             </div>
           )}

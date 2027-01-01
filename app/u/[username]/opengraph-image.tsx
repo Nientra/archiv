@@ -59,7 +59,7 @@ export default async function OgImage({ params }: { params: { username: string }
             color: ACCENT,
           }}
         >
-          ARCHIV
+          ARCHIVV
           <span style={{ fontSize: 22, letterSpacing: 0, fontWeight: 400, color: MUTED, fontStyle: "italic", fontFamily: "Georgia, serif" }}>
             your learning, archived
           </span>

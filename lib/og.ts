@@ -4,6 +4,10 @@
 // can fall back to a static card. This module must never be imported from
 // a client component.
 
+import type { Folder, Profile, ProfileBundle, Proof, ReactionCounts, Section, SectionCard, Verification, Visibility } from "./types";
+import { SELF_VERIFICATION, normalizeBackgroundStrength, normalizeProfileLinks } from "./types";
+import { joinedLabel } from "./format";
+
 export interface OgProfile {
   id: string;
   username: string;
@@ -149,6 +153,200 @@ export async function fetchProof(id: string): Promise<OgProof | null> {
       verified: verification?.status === "verified",
       ownerName: owner?.name ?? "",
       ownerUsername: owner?.username ?? "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function mapVerificationServer(raw: unknown): Verification {
+  if (!raw || typeof raw !== "object") return SELF_VERIFICATION;
+  const v = raw as Record<string, unknown>;
+  return {
+    status: v.status === "verified" ? "verified" : "self",
+    provider: v.provider as Verification["provider"],
+    label: typeof v.label === "string" ? v.label : undefined,
+    sourceUrl: typeof v.sourceUrl === "string" ? v.sourceUrl : undefined,
+    fact: typeof v.fact === "string" ? v.fact : undefined,
+    checkedAt: typeof v.checkedAt === "string" ? v.checkedAt : undefined,
+  };
+}
+
+function mapProfileServer(row: Record<string, unknown>): Profile {
+  return {
+    id: String(row.id ?? ""),
+    username: String(row.username ?? ""),
+    name: String(row.name ?? ""),
+    bio: String(row.bio ?? ""),
+    location: String(row.location ?? ""),
+    avatarUrl: (row.avatar_url as string | null) ?? null,
+    bannerUrl: (row.banner_url as string | null) ?? null,
+    theme: (row.theme as Profile["theme"]) ?? "warm",
+    themeMode: (row.theme_mode as Profile["themeMode"]) ?? "light",
+    background: (row.background as Profile["background"]) ?? "paper",
+    backgroundUrl: (row.background_url as string | null) ?? null,
+    backgroundStrength: normalizeBackgroundStrength(row.background_strength),
+    goalTitle: String(row.goal_title ?? ""),
+    goalProgress: typeof row.goal_progress === "number" ? row.goal_progress : 0,
+    joinedLabel: row.created_at ? joinedLabel(String(row.created_at)) : "",
+    links: normalizeProfileLinks(row.links),
+    weeklyGoal: typeof row.weekly_goal === "number" ? row.weekly_goal : 3,
+    isSearchable: row.is_searchable !== false,
+    customDomain: (row.custom_domain as string | null) ?? null,
+    githubUsername: (row.github_username as string | null) ?? null,
+  };
+}
+
+function mapFolderServer(row: Record<string, unknown>): Folder {
+  const vis = row.visibility;
+  return {
+    id: String(row.id ?? ""),
+    sectionId: (row.section_id as string | null) ?? null,
+    parentId: (row.parent_id as string | null) ?? null,
+    name: String(row.name ?? ""),
+    color: String(row.color ?? "#e07a3f"),
+    order: typeof row.order === "number" ? row.order : 0,
+    visibility: vis === "private" || vis === "link" ? vis : "public",
+  };
+}
+
+function mapSectionServer(row: Record<string, unknown>): Section {
+  return {
+    id: String(row.id ?? ""),
+    title: String(row.title ?? ""),
+    order: typeof row.order === "number" ? row.order : 0,
+    accent: String(row.accent ?? "sage"),
+    visibility: (row.visibility as Visibility) === "public" ? "public" : "private",
+  };
+}
+
+function mapCardServer(row: Record<string, unknown>): SectionCard {
+  return {
+    id: String(row.id ?? ""),
+    sectionId: String(row.section_id ?? ""),
+    title: String(row.title ?? ""),
+    description: String(row.description ?? ""),
+    linkLabel: String(row.link_label ?? ""),
+    linkUrl: String(row.link_url ?? ""),
+    dateLabel: String(row.date_label ?? ""),
+    order: typeof row.order === "number" ? row.order : 0,
+    verification: mapVerificationServer(row.verification),
+  };
+}
+
+function mapProofServer(row: Record<string, unknown>): Proof {
+  const vis = row.visibility;
+  return {
+    id: String(row.id ?? ""),
+    folderId: (row.folder_id as string | null) ?? null,
+    sectionId: (row.section_id as string | null) ?? null,
+    title: String(row.title ?? ""),
+    description: String(row.description ?? ""),
+    photoUrl: (row.photo_url as string | null) ?? null,
+    photos: Array.isArray(row.photos) ? (row.photos as string[]) : [],
+    links: Array.isArray(row.links) ? (row.links as Proof["links"]) : [],
+    date: String(row.date ?? ""),
+    pinned: Boolean(row.pinned),
+    visibility: vis === "public" || vis === "link" ? vis : "private",
+    verification: mapVerificationServer(row.verification),
+    createdAt: String(row.created_at ?? ""),
+    skills: Array.isArray(row.skills) ? (row.skills as string[]) : [],
+    whatBuilt: typeof row.what_built === "string" ? row.what_built : "",
+    whatWentWrong: typeof row.what_went_wrong === "string" ? row.what_went_wrong : "",
+    whatLearned: typeof row.what_learned === "string" ? row.what_learned : "",
+    mediaUrl: (row.media_url as string | null) ?? null,
+    mediaKind: row.media_kind === "video" || row.media_kind === "audio" ? row.media_kind : null,
+    beforeAfter: (row.before_after as Proof["beforeAfter"]) ?? null,
+    reviewRequested: Boolean(row.review_requested),
+    endorsements: Array.isArray(row.endorsements) ? (row.endorsements as Proof["endorsements"]) : [],
+  };
+}
+
+async function getRows(path: string, params: Record<string, string>): Promise<Record<string, unknown>[]> {
+  const base = restBase();
+  if (!base) return [];
+  const url = new URL(`${base.url}/rest/v1/${path}`);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  const res = await fetch(url.toString(), { headers: base.headers, cache: "no-store" });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+}
+
+/**
+ * Server-side public bundle for instant SSR first paint on /u/[username].
+ * Uses only the anon key (RLS enforced). Returns null in Demo Mode or on error.
+ */
+export async function fetchPublicBundle(username: string): Promise<ProfileBundle | null> {
+  if (!restBase()) return null;
+  try {
+    const profRows = await getRows("public_profiles", {
+      username: `eq.${username.toLowerCase()}`,
+      select: "*",
+    });
+    const profRow = profRows[0];
+    if (!profRow) return null;
+    const profile = mapProfileServer(profRow);
+
+    const [folderRows, sectionRows, proofRows] = await Promise.all([
+      getRows("folders", { owner_id: `eq.${profile.id}`, order: "order.asc", select: "*" }),
+      getRows("sections", { owner_id: `eq.${profile.id}`, order: "order.asc", select: "*" }),
+      getRows("proofs", {
+        owner_id: `eq.${profile.id}`,
+        visibility: "eq.public",
+        order: "date.desc,created_at.desc",
+        select: "*",
+      }),
+    ]);
+
+    const sections = sectionRows.map(mapSectionServer);
+    const sectionIds = sections.map((s) => s.id);
+    const cardRows = sectionIds.length
+      ? await getRows("section_cards", {
+          section_id: `in.(${sectionIds.join(",")})`,
+          order: "order.asc",
+          select: "*",
+        })
+      : [];
+
+    const reactions: Record<string, ReactionCounts> = {};
+    return {
+      profile,
+      reactions,
+      folders: folderRows.map(mapFolderServer),
+      sections,
+      cards: cardRows.map(mapCardServer),
+      proofs: proofRows.map(mapProofServer),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Server-side single public proof for instant SSR first paint on /p/[id]. */
+export async function fetchPublicProofDetail(
+  id: string,
+): Promise<{ proof: Proof; folder: Folder | null; profile: Profile } | null> {
+  if (!restBase()) return null;
+  try {
+    const proofRows = await getRows("proofs", { id: `eq.${id}`, select: "*" });
+    const row = proofRows[0];
+    if (!row || row.visibility !== "public") return null;
+    const proof = mapProofServer(row);
+    const ownerId = String(row.owner_id ?? "");
+    if (!ownerId) return null;
+
+    const [profRows, folderRows] = await Promise.all([
+      getRows("public_profiles", { id: `eq.${ownerId}`, select: "*" }),
+      proof.folderId ? getRows("folders", { id: `eq.${proof.folderId}`, select: "*" }) : Promise.resolve([]),
+    ]);
+    const profRow = profRows[0];
+    if (!profRow) return null;
+
+    return {
+      proof,
+      folder: folderRows[0] ? mapFolderServer(folderRows[0]) : null,
+      profile: mapProfileServer(profRow),
     };
   } catch {
     return null;

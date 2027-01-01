@@ -3,14 +3,10 @@
 import Link from "next/link";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
+import { ActivityHeatmap } from "@/components/ActivityHeatmap";
 import { StatsBlock } from "@/components/StatsBlock";
 import { useBundle, useSession } from "@/lib/useArchiv";
 
-/**
- * The numbers page. The calendar that used to live here is gone: the same
- * facts read better as four figures, and the proofs themselves are one tap
- * away on the profile and in Explore.
- */
 export default function DaysPage() {
   const session = useSession();
   const { bundle, loading } = useBundle(null, session.userId, session.ready && Boolean(session.userId));
@@ -18,11 +14,16 @@ export default function DaysPage() {
   return (
     <>
       <TopBar right={<ThemeToggle />} />
-      <div className="px-4 pt-4">
-        <h1 className="serif text-[26px] font-semibold">Your numbers</h1>
-        <p className="mt-1 text-[11.5px]" style={{ color: "var(--muted)" }}>
-          What you have archived so far.
-        </p>
+      <div className="mx-auto max-w-[760px] space-y-5 px-4 pb-24 pt-6">
+        <div>
+          <p className="mono text-[10px] uppercase tracking-[0.16em]" style={{ color: "var(--accent)" }}>
+            Activity
+          </p>
+          <h1 className="serif mt-1 text-[28px] font-semibold lg:text-[34px]">Your numbers</h1>
+          <p className="mt-1 text-[13px]" style={{ color: "var(--muted)" }}>
+            What you have archived so far.
+          </p>
+        </div>
 
         {loading && !bundle ? (
           <div className="flex justify-center py-16">
@@ -30,13 +31,11 @@ export default function DaysPage() {
           </div>
         ) : (
           <>
-            <div className="mt-3">
-              <StatsBlock bundle={bundle} />
-            </div>
-
+            <StatsBlock bundle={bundle} />
+            {bundle && <ActivityHeatmap proofs={bundle.proofs} weeklyGoal={bundle.profile.weeklyGoal ?? 3} />}
             <Link
               href={bundle ? `/u/${bundle.profile.username}` : "/"}
-              className="btn mt-4 w-full"
+              className="btn w-full"
             >
               See the proofs <ChevronRight size={14} />
             </Link>

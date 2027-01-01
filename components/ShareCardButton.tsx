@@ -163,7 +163,7 @@ export default function ShareCardButton(props: ShareCardProps) {
     const file = new File([preview.blob], preview.filename, { type: "image/png" });
     if (typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: "Archiv", text: cardLabel(props) });
+        await navigator.share({ files: [file], title: "Archivv", text: cardLabel(props) });
         setNote("Shared");
         return;
       } catch (e) {

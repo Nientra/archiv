@@ -1,54 +1,38 @@
-"use client";
+import { fetchPublicBundle } from "@/lib/og";
+import { PublicProfileClient } from "./PublicProfileClient";
 
-import { useParams } from "next/navigation";
-import Link from "next/link";
-import { Loader2 } from "lucide-react";
-import { TopBar, ThemeToggle } from "@/components/Chrome";
-import { ProfileView } from "@/components/ProfileView";
-import { useBundle, useSession } from "@/lib/useArchiv";
+export const dynamic = "force-dynamic";
 
-export default function PublicProfilePage() {
-  const params = useParams<{ username: string }>();
+export default async function PublicProfilePage({
+  params,
+}: {
+  params: { username: string };
+}) {
   const username = decodeURIComponent(params.username ?? "").toLowerCase();
-  const session = useSession();
-  const { bundle, loading, error, refresh } = useBundle(username, session.userId, session.ready);
+  const initialBundle = await fetchPublicBundle(username);
+  const base = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
 
-  const isOwner = Boolean(bundle && session.userId && bundle.profile.id === session.userId);
-
-  // Before the session resolves there is no bundle yet, but that is not
-  // "this profile does not exist" - keep the spinner up until we know.
-  if (!session.ready || (loading && !bundle)) {
-    return (
-      <>
-        <TopBar back="/" title="Profile" right={<ThemeToggle />} />
-        <div className="flex justify-center py-16">
-          <Loader2 className="animate-spin" size={20} style={{ color: "var(--muted)" }} />
-        </div>
-      </>
-    );
-  }
-
-  if (!bundle) {
-    return (
-      <>
-        <TopBar back="/" title="Profile" right={<ThemeToggle />} />
-        <div className="mx-4 mt-10 text-center">
-          <p className="serif text-2xl font-semibold">@{username} is not on Archiv</p>
-          <p className="mt-2 text-[12.5px]" style={{ color: "var(--muted)" }}>
-            {error || "No profile with that username. Check the link, or claim it."}
-          </p>
-          <Link href="/" className="btn mt-5">
-            Go to your profile
-          </Link>
-        </div>
-      </>
-    );
-  }
+  const personJsonLd = initialBundle
+    ? {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        name: initialBundle.profile.name || username,
+        alternateName: `@${username}`,
+        description: initialBundle.profile.bio || undefined,
+        url: `${base}/u/${username}`,
+        sameAs: (initialBundle.profile.links ?? []).map((l) => l.url).filter(Boolean),
+      }
+    : null;
 
   return (
     <>
-      <TopBar back={isOwner ? "/" : undefined} title={isOwner ? "Your profile" : "Profile"} right={<ThemeToggle />} />
-      <ProfileView bundle={bundle} isOwner={isOwner} viewerId={session.userId} onChange={refresh} />
+      {personJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }}
+        />
+      )}
+      <PublicProfileClient username={username} initialBundle={initialBundle} />
     </>
   );
 }

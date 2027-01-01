@@ -1,0 +1,20 @@
+# Archivv
+
+> Archivv is a folder-first personal learning portfolio where every proof clearly states whether it was verified server-side against a real source or honestly self-attested.
+
+## Core Concepts
+- **Personal portfolios (`/u/<username>`)**: Public, shareable portfolios organized into user-named folders and sections instead of a noisy social feed.
+- **Proofs (`/p/<id>`)**: Individual evidence cards with photos, links, reflection prompts (what I built, what went wrong, what I learned), and optional peer notes.
+- **Honest verification**:
+  - `Verified`: fetched server-side from a public GitHub repository, public LeetCode profile, or live certificate URL. Dead links lose their badge on weekly rechecks.
+  - `Self-attested`: anything without a fetched source (including notes and external social links).
+- **No fake gamification**: No XP, coins, or loot boxes — only real dated proofs, a 16-week activity heatmap, and a user-set goal.
+
+## Public Pages
+- `/` — Home & overview
+- `/explore` — Searchable feed of public proofs and public portfolios
+- `/skills` — Skills overview across proofs
+- `/u/<username>` — Public learning portfolio (with Open Graph previews and JSON-LD `Person` schema)
+- `/p/<id>` — Individual public proof page (with Open Graph previews and JSON-LD `CreativeWork` schema)
+- `/api/badge/<username>` — Embeddable SVG badge for GitHub READMEs and personal sites
+- `/sitemap.xml` — Dynamic sitemap including searchable public portfolios

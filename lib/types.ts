@@ -1,6 +1,6 @@
 // Archiv — canonical types.
 
-export type Visibility = "public" | "private";
+export type Visibility = "public" | "link" | "private";
 
 export type Provider = "github" | "leetcode" | "certificate";
 
@@ -103,6 +103,32 @@ export function normalizeProfileLinks(raw: unknown): ProfileLink[] {
   return out;
 }
 
+export interface Endorsement {
+  id: string;
+  authorName: string;
+  role: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface BeforeAfter {
+  beforeLabel: string;
+  beforeText: string;
+  afterLabel: string;
+  afterText: string;
+}
+
+export interface ShareLink {
+  id: string;
+  slug: string;
+  label: string;
+  company: string;
+  notice: string;
+  proofIds: string[];
+  views: number;
+  createdAt: string;
+}
+
 export interface Profile {
   id: string;
   username: string;
@@ -122,6 +148,10 @@ export interface Profile {
   joinedLabel: string;
   /** Public links under the photo: CV, websites, LinkedIn, … */
   links: ProfileLink[];
+  weeklyGoal?: number;
+  isSearchable?: boolean;
+  customDomain?: string | null;
+  githubUsername?: string | null;
 }
 
 export interface Folder {
@@ -133,6 +163,7 @@ export interface Folder {
   name: string;
   color: string;
   order: number;
+  visibility?: Visibility;
 }
 
 export interface Section {
@@ -178,6 +209,21 @@ export interface Proof {
   visibility: Visibility;
   verification: Verification;
   createdAt: string;
+  /** Skill tags used for /skills cross-filtering & job matching. */
+  skills?: string[];
+  /** Three short reflection prompts that show thinking beyond certificates. */
+  whatBuilt?: string;
+  whatWentWrong?: string;
+  whatLearned?: string;
+  /** Optional 60s demo video or voice note URL. */
+  mediaUrl?: string | null;
+  mediaKind?: "video" | "audio" | null;
+  /** Optional before/after progress snapshot. */
+  beforeAfter?: BeforeAfter | null;
+  /** Ask peers for feedback on this proof. */
+  reviewRequested?: boolean;
+  /** Mentor or teammate endorsements (always labelled separately from Verified). */
+  endorsements?: Endorsement[];
 }
 
 export interface ProfileBundle {

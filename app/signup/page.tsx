@@ -78,7 +78,7 @@ export default function SignUpPage() {
       <div className="mx-auto mt-6 max-w-[560px] px-4">
         <div className="card p-5">
           <ShieldCheck size={22} style={{ color: "var(--accent)" }} />
-          <h1 className="serif mt-3 text-2xl font-semibold">Create your Archiv</h1>
+          <h1 className="serif mt-3 text-2xl font-semibold">Create your Archivv</h1>
           <p className="mt-2 text-[12.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
             Pick whichever you would rather remember. No confirmation email — you are in as soon as you tap
             create.

@@ -5,14 +5,14 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { ArrowRight, FolderOpen, Loader2, LogIn, Share2, ShieldCheck } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
+import { DailyCheckIn } from "@/components/DailyCheckIn";
 import { backendName } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 import { useBundle, useSession } from "@/lib/useArchiv";
 import type { ProfileBundle } from "@/lib/types";
 
-// The featured profile on the home page. Fixed on purpose: the Vercel env
-// var was still pointing at a username that does not exist.
-const OWNER_USERNAME = "subashmk";
+// The featured profile on the home page (configurable via env var).
+const OWNER_USERNAME = process.env.NEXT_PUBLIC_OWNER_USERNAME || "subashmk";
 
 const panel = { border: "1px solid var(--line)", background: "var(--panel)" } as const;
 
@@ -23,100 +23,155 @@ function LandingPage({
   bundle,
   signedIn = false,
   ownUsername,
+  onRefresh,
 }: {
   bundle: ProfileBundle | null;
   signedIn?: boolean;
   ownUsername?: string;
+  onRefresh?: () => Promise<void> | void;
 }) {
   const p = bundle?.profile;
   const profileHref = signedIn && ownUsername ? `/u/${ownUsername}` : `/u/${OWNER_USERNAME}`;
   const verified = bundle ? bundle.proofs.filter((pr) => pr.verification.status === "verified").length : 0;
   return (
-    <div className="mx-auto w-full max-w-[560px] px-4 pb-16">
-      <div className="mt-6 rounded-3xl p-6" style={panel}>
-        <p className="mono text-[11px] tracking-[0.18em]" style={{ color: "var(--accent)" }}>
-          ARCHIV — YOUR LEARNING, ARCHIVED
-        </p>
-        <h1 className="serif mt-3 text-[32px] leading-[1.1] font-semibold">Your learning, archived.</h1>
-        <p className="mt-3 text-[14px] leading-relaxed" style={{ color: "var(--muted)" }}>
-          One small proof at a time. Archiv turns what you learn every day into a permanent, organised proof
-          profile — folders, not feeds. No streaks, no noise. Every proof names the source it was checked against.
-        </p>
-        <div className="mt-5 flex flex-col gap-2">
-          <Link href={profileHref} className="btn fill w-full">
-            {signedIn ? "Open your profile" : "View Subash's profile"} <ArrowRight size={15} />
-          </Link>
-          {!signedIn && (
-            <>
-              <Link href="/signin" className="btn w-full">
+    <div className="mx-auto w-full max-w-[1100px] px-4 pb-16 pt-4 lg:pt-8">
+      {signedIn && bundle && (
+        <div className="mb-6">
+          <DailyCheckIn bundle={bundle} onLogged={onRefresh} />
+        </div>
+      )}
+      <div className="grid gap-6 lg:grid-cols-[1.25fr_0.9fr] lg:items-stretch">
+        <div className="flex flex-col justify-between rounded-3xl p-6 lg:p-10" style={panel}>
+          <div>
+            <p className="mono text-[11px] tracking-[0.18em]" style={{ color: "var(--accent)" }}>
+              ARCHIVV — YOUR LEARNING, ARCHIVED
+            </p>
+            <h1 className="serif mt-4 text-[34px] leading-[1.08] font-semibold lg:text-[48px]">
+              Your learning, archived.
+            </h1>
+            <p className="mt-4 max-w-[54ch] text-[14.5px] leading-relaxed lg:text-[16px]" style={{ color: "var(--muted)" }}>
+              One small proof at a time. Archivv turns what you learn every day into a permanent, organised proof
+              profile — folders, not feeds. No streaks, no noise. Every proof names the source it was checked against.
+            </p>
+          </div>
+          <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <Link href={profileHref} className="btn fill w-full sm:w-auto sm:px-7">
+              {signedIn ? "Open your profile" : "View Subash's profile"} <ArrowRight size={15} />
+            </Link>
+            {!signedIn ? (
+              <Link href="/signin" className="btn w-full sm:w-auto sm:px-7">
                 <LogIn size={15} /> Sign in
               </Link>
-              <p className="mono mt-1 text-center text-[10px]" style={{ color: "var(--muted-2)" }}>
-                email link · no password
+            ) : (
+              <Link href="/add" className="btn w-full sm:w-auto sm:px-7">
+                Add a proof
+              </Link>
+            )}
+          </div>
+          {!signedIn && (
+            <p className="mono mt-2.5 text-[10px]" style={{ color: "var(--muted-2)" }}>
+              email or username · password or magic link
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-4">
+          {p && bundle ? (
+            <Link
+              href={profileHref}
+              className="flex h-full flex-col justify-between rounded-3xl p-6 transition hover:opacity-95"
+              style={panel}
+            >
+              <div>
+                <p className="mono text-[10px] uppercase tracking-[0.16em]" style={{ color: "var(--muted-2)" }}>
+                  {signedIn ? "Your workspace" : "Featured profile"}
+                </p>
+                <div className="mt-4 flex items-center gap-3.5">
+                  {p.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.avatarUrl} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
+                  ) : (
+                    <div
+                      className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-xl font-bold"
+                      style={{ background: "var(--accent)", color: "#fff" }}
+                    >
+                      {p.name.charAt(0)}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[17px] font-semibold">{p.name}</p>
+                    <p className="truncate text-[13px]" style={{ color: "var(--muted)" }}>
+                      @{p.username}
+                    </p>
+                  </div>
+                  <ArrowRight size={18} className="shrink-0" style={{ color: "var(--muted)" }} />
+                </div>
+                {p.bio && (
+                  <p className="mt-3 text-[13.5px] leading-relaxed" style={{ color: "var(--text-soft)" }}>
+                    {p.bio}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-6 grid grid-cols-3 gap-2.5">
+                <div className="rounded-2xl border p-3 text-center" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+                  <p className="serif text-[22px] font-semibold">{bundle.folders.length}</p>
+                  <p className="mono text-[9.5px] uppercase" style={{ color: "var(--muted)" }}>Folders</p>
+                </div>
+                <div className="rounded-2xl border p-3 text-center" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+                  <p className="serif text-[22px] font-semibold">{bundle.proofs.length}</p>
+                  <p className="mono text-[9.5px] uppercase" style={{ color: "var(--muted)" }}>Proofs</p>
+                </div>
+                <div className="rounded-2xl border p-3 text-center" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+                  <p className="serif text-[22px] font-semibold" style={{ color: "var(--sage-ink)" }}>{verified}</p>
+                  <p className="mono text-[9.5px] uppercase" style={{ color: "var(--muted)" }}>Verified</p>
+                </div>
+              </div>
+              {p.goalTitle && (
+                <p className="mt-3 text-[12px]" style={{ color: "var(--muted)" }}>
+                  Current goal: <strong>{p.goalTitle}</strong> ({Math.round(p.goalProgress)}%)
+                </p>
+              )}
+            </Link>
+          ) : (
+            <div className="flex h-full flex-col justify-center rounded-3xl p-6" style={panel}>
+              <p className="serif text-[22px] font-semibold">Organised proof, not a noisy feed.</p>
+              <p className="mt-2 text-[13.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
+                Create folders for each skill, verify public links server-side, and share a permanent portfolio URL.
               </p>
-            </>
+            </div>
           )}
         </div>
       </div>
 
-      {p && bundle && (
-        <Link href={profileHref} className="mt-4 block rounded-3xl p-5" style={panel}>
-          <div className="flex items-center gap-3">
-            {p.avatarUrl ? (
-              <img src={p.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
-            ) : (
-              <div
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-bold"
-                style={{ background: "var(--accent)", color: "#fff" }}
-              >
-                {p.name.charAt(0)}
-              </div>
-            )}
-            <div className="min-w-0">
-              <p className="truncate text-[15px] font-semibold">{p.name}</p>
-              <p className="truncate text-[12px]" style={{ color: "var(--muted)" }}>
-                @{p.username}
-                {p.bio ? ` · ${p.bio}` : ""}
-              </p>
-            </div>
-            <ArrowRight size={16} className="ml-auto shrink-0" style={{ color: "var(--muted)" }} />
-          </div>
-          <p className="mt-4 text-[13px]" style={{ color: "var(--muted)" }}>
-            {bundle.folders.length} folder{bundle.folders.length === 1 ? "" : "s"} · {bundle.proofs.length} proof
-            {bundle.proofs.length === 1 ? "" : "s"} · {verified} verified
-            {p.goalTitle ? ` · ${p.goalTitle} — ${Math.round(p.goalProgress)}%` : ""}
-          </p>
-        </Link>
-      )}
-
-      <div className="mt-4 grid gap-3">
-        <div className="rounded-3xl p-5" style={panel}>
-          <FolderOpen size={20} style={{ color: "var(--accent)" }} />
-          <p className="mt-2 text-[15px] font-semibold">Proof, not posts</p>
-          <p className="mt-1 text-[13px] leading-relaxed" style={{ color: "var(--muted)" }}>
+      <div className="mt-6 grid gap-4 md:grid-cols-3">
+        <div className="rounded-3xl p-6" style={panel}>
+          <FolderOpen size={22} style={{ color: "var(--accent)" }} />
+          <p className="mt-3 text-[16px] font-semibold">Proof, not posts</p>
+          <p className="mt-1.5 text-[13.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
             Folders of what you&apos;re learning, with a card for every proof. Nothing scrolls away.
           </p>
         </div>
-        <div className="rounded-3xl p-5" style={panel}>
-          <ShieldCheck size={20} style={{ color: "var(--accent)" }} />
-          <p className="mt-2 text-[15px] font-semibold">Verified, not claimed</p>
-          <p className="mt-1 text-[13px] leading-relaxed" style={{ color: "var(--muted)" }}>
+        <div className="rounded-3xl p-6" style={panel}>
+          <ShieldCheck size={22} style={{ color: "var(--accent)" }} />
+          <p className="mt-3 text-[16px] font-semibold">Verified, not claimed</p>
+          <p className="mt-1.5 text-[13.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
             GitHub, LeetCode and certificate checks name the source. The rest stays honestly self-attested.
           </p>
         </div>
-        <div className="rounded-3xl p-5" style={panel}>
-          <Share2 size={20} style={{ color: "var(--accent)" }} />
-          <p className="mt-2 text-[15px] font-semibold">Shareable</p>
-          <p className="mt-1 text-[13px] leading-relaxed" style={{ color: "var(--muted)" }}>
+        <div className="rounded-3xl p-6" style={panel}>
+          <Share2 size={22} style={{ color: "var(--accent)" }} />
+          <p className="mt-3 text-[16px] font-semibold">Shareable</p>
+          <p className="mt-1.5 text-[13.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
             One tap turns a proof or your whole profile into a card for LinkedIn, with a QR back to the live
             profile.
           </p>
         </div>
       </div>
 
-      <p className="mt-6 text-center text-[12px]" style={{ color: "var(--muted-2)" }}>
-        Archiv — built by Subash MK
-      </p>
+      <div className="mt-8 border-t pt-5 text-center text-[12px]" style={{ borderColor: "var(--line)", color: "var(--muted-2)" }}>
+        Archivv — personal learning portfolio
+      </div>
     </div>
   );
 }
@@ -225,7 +280,7 @@ export default function HomePage() {
   return (
     <>
       <TopBar right={<ThemeToggle />} />
-      <LandingPage bundle={bundle} signedIn ownUsername={bundle.profile.username} />
+      <LandingPage bundle={bundle} signedIn ownUsername={bundle.profile.username} onRefresh={refresh} />
     </>
   );
 }

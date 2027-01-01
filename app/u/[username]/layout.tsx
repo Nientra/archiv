@@ -12,23 +12,29 @@ export async function generateMetadata({
   const profile = await fetchPublicProfile(username);
   if (!profile) {
     return {
-      title: `@${username} · Archiv`,
-      description: "This profile is not on Archiv yet.",
+      title: { absolute: `@${username}` },
+      description: `Profile for @${username}.`,
+      robots: { index: false, follow: false },
     };
   }
   const counts = await fetchProfileCounts(profile.id);
   const stats = counts
     ? `${counts.folders} skills · ${counts.proofs} proofs · ${counts.verified} verified`
     : "";
+  const displayName = profile.name || username;
   const description =
     profile.bio ||
-    `Folders of what ${profile.name || username} is learning, with proofs that name their source.`;
-  const title = `${profile.name || username} (@${username}) · Archiv`;
+    `${displayName} (@${username}) — public learning portfolio, projects, and verified proofs.`;
+  // Use `title.absolute` so user profiles rank for the person's name/username
+  // instead of competing with the homepage for the brand query "Archivv".
+  const titleText = `${displayName} (@${username}) — Portfolio`;
   return {
-    title,
+    title: { absolute: titleText },
     description: stats ? `${description} — ${stats}` : description,
-    openGraph: { title, description, type: "profile" },
-    twitter: { card: "summary_large_image", title, description },
+    keywords: [username, displayName, `@${username}`, `${displayName} portfolio`],
+    alternates: { canonical: `/u/${encodeURIComponent(username)}` },
+    openGraph: { title: titleText, description, type: "profile" },
+    twitter: { card: "summary_large_image", title: titleText, description },
   };
 }
 

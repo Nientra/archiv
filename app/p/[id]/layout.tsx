@@ -7,16 +7,22 @@ import { fetchProof } from "@/lib/og";
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const proof = await fetchProof(params.id ?? "");
   if (!proof) {
-    return { title: "Proof · Archiv", description: "A proof on Archiv." };
+    return {
+      title: { absolute: "Proof" },
+      description: "Private or unavailable proof.",
+      robots: { index: false, follow: false },
+    };
   }
   const author = proof.ownerName || `@${proof.ownerUsername}`;
-  const title = `${proof.title} — ${author} · Archiv`;
-  const description = proof.description || `A proof by ${author} on Archiv.`;
+  // Absolute title keeps proofs ranking for the project/author rather than the brand name.
+  const titleText = `${proof.title} — ${author}`;
+  const description = proof.description || `Project and learning proof by ${author}.`;
   return {
-    title,
+    title: { absolute: titleText },
     description,
-    openGraph: { title, description, type: "article" },
-    twitter: { card: "summary_large_image", title, description },
+    alternates: { canonical: `/p/${encodeURIComponent(params.id ?? "")}` },
+    openGraph: { title: titleText, description, type: "article" },
+    twitter: { card: "summary_large_image", title: titleText, description },
   };
 }
 

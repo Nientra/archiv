@@ -112,10 +112,15 @@ function mapProfile(row: Row): Profile {
     goalProgress: typeof row.goal_progress === "number" ? row.goal_progress : 0,
     joinedLabel: row.created_at ? joinedLabel(str(row.created_at)) : "",
     links: normalizeProfileLinks(row.links),
+    weeklyGoal: typeof row.weekly_goal === "number" ? row.weekly_goal : 3,
+    isSearchable: row.is_searchable !== false,
+    customDomain: (row.custom_domain as string | null) ?? null,
+    githubUsername: (row.github_username as string | null) ?? null,
   };
 }
 
 function mapFolder(row: Row): Folder {
+  const vis = row.visibility;
   return {
     id: str(row.id),
     sectionId: (row.section_id as string | null) ?? null,
@@ -123,6 +128,7 @@ function mapFolder(row: Row): Folder {
     name: str(row.name),
     color: str(row.color) || "#e07a3f",
     order: typeof row.order === "number" ? row.order : 0,
+    visibility: vis === "private" || vis === "link" ? vis : "public",
   };
 }
 
@@ -165,6 +171,7 @@ function mapCard(row: Row): SectionCard {
 }
 
 function mapProof(row: Row): Proof {
+  const vis = row.visibility;
   return {
     id: str(row.id),
     folderId: (row.folder_id as string | null) ?? null,
@@ -176,9 +183,18 @@ function mapProof(row: Row): Proof {
     links: Array.isArray(row.links) ? (row.links as Proof["links"]) : [],
     date: str(row.date),
     pinned: Boolean(row.pinned),
-    visibility: (row.visibility as Visibility) === "public" ? "public" : "private",
+    visibility: vis === "public" || vis === "link" ? vis : "private",
     verification: mapVerification(row.verification),
     createdAt: str(row.created_at),
+    skills: Array.isArray(row.skills) ? (row.skills as string[]) : [],
+    whatBuilt: str(row.what_built),
+    whatWentWrong: str(row.what_went_wrong),
+    whatLearned: str(row.what_learned),
+    mediaUrl: (row.media_url as string | null) ?? null,
+    mediaKind: row.media_kind === "video" || row.media_kind === "audio" ? row.media_kind : null,
+    beforeAfter: (row.before_after as Proof["beforeAfter"]) ?? null,
+    reviewRequested: Boolean(row.review_requested),
+    endorsements: Array.isArray(row.endorsements) ? (row.endorsements as Proof["endorsements"]) : [],
   };
 }
 
@@ -305,23 +321,50 @@ export async function uploadProfileImage(userId: string, blob: Blob, kind: "avat
 
 async function attachPhotoUrls(proofs: Proof[]): Promise<void> {
   const db = client();
-  await Promise.all(
-    proofs.map(async (proof) => {
-      const stored = [proof.photoUrl, ...proof.photos].filter(
-        (value): value is string => Boolean(value) && !/^(https?:|data:)/.test(String(value)),
-      );
-      if (stored.length === 0) return;
-      const signed = await Promise.all(
-        stored.map(async (path) => {
-          const { data, error } = await db.storage.from(BUCKET).createSignedUrl(path, 60 * 60);
-          return error || !data ? null : data.signedUrl;
-        }),
-      );
-      const usable = signed.filter((value): value is string => Boolean(value));
-      proof.photos = usable;
-      proof.photoUrl = usable[0] ?? null;
-    }),
-  );
+  // Deduplicate paths across all proofs and batch into one createSignedUrls call.
+  const allPaths = new Set<string>();
+  const rawByProof = new Map<string, string[]>();
+
+  for (const proof of proofs) {
+    const unique = Array.from(
+      new Set(
+        [proof.photoUrl, ...proof.photos].filter(
+          (value): value is string => Boolean(value) && !/^(https?:|data:)/.test(String(value)),
+        ),
+      ),
+    );
+    rawByProof.set(proof.id, unique);
+    for (const path of unique) allPaths.add(path);
+  }
+
+  if (allPaths.size === 0) return;
+
+  const urlMap = new Map<string, string>();
+  const list = Array.from(allPaths);
+  const { data, error } = await db.storage.from(BUCKET).createSignedUrls(list, 60 * 60);
+  if (!error && Array.isArray(data)) {
+    for (const entry of data) {
+      if (entry.path && entry.signedUrl && !entry.error) {
+        urlMap.set(entry.path, entry.signedUrl);
+      }
+    }
+  } else {
+    // Fallback to individual signing if batch call fails on older storage setups.
+    await Promise.all(
+      list.map(async (path) => {
+        const res = await db.storage.from(BUCKET).createSignedUrl(path, 60 * 60);
+        if (!res.error && res.data) urlMap.set(path, res.data.signedUrl);
+      }),
+    );
+  }
+
+  for (const proof of proofs) {
+    const paths = rawByProof.get(proof.id) ?? [];
+    if (paths.length === 0) continue;
+    const usable = paths.map((p) => urlMap.get(p)).filter((v): v is string => Boolean(v));
+    proof.photos = usable;
+    proof.photoUrl = usable[0] ?? null;
+  }
 }
 
 export async function loadBundle(
@@ -394,6 +437,10 @@ export async function updateProfile(userId: string, patch: Partial<Profile>): Pr
     dbPatch.background_strength = normalizeBackgroundStrength(patch.backgroundStrength);
   }
   if (patch.links !== undefined) dbPatch.links = normalizeProfileLinks(patch.links);
+  if (patch.weeklyGoal !== undefined) dbPatch.weekly_goal = Math.max(1, Math.min(50, Math.round(patch.weeklyGoal)));
+  if (patch.isSearchable !== undefined) dbPatch.is_searchable = patch.isSearchable;
+  if (patch.customDomain !== undefined) dbPatch.custom_domain = patch.customDomain;
+  if (patch.githubUsername !== undefined) dbPatch.github_username = patch.githubUsername;
   const { error } = await client().from("profiles").update(dbPatch).eq("id", userId);
   if (error) throw new Error(error.message);
 }
@@ -433,6 +480,7 @@ export async function updateFolder(id: string, patch: Partial<Folder>): Promise<
   if (patch.name !== undefined) dbPatch.name = patch.name;
   if (patch.color !== undefined) dbPatch.color = patch.color;
   if (patch.order !== undefined) dbPatch.order = patch.order;
+  if (patch.visibility !== undefined) dbPatch.visibility = patch.visibility;
   const { error } = await client().from("folders").update(dbPatch).eq("id", id);
   if (error) throw new Error(error.message);
 }
@@ -564,6 +612,15 @@ export async function addProof(userId: string, input: ProofInput): Promise<Proof
       pinned: input.pinned ?? false,
       visibility: input.visibility ?? "private",
       verification: input.verification ?? SELF_VERIFICATION,
+      skills: input.skills ?? [],
+      what_built: input.whatBuilt ?? "",
+      what_went_wrong: input.whatWentWrong ?? "",
+      what_learned: input.whatLearned ?? "",
+      media_url: input.mediaUrl ?? null,
+      media_kind: input.mediaKind ?? null,
+      before_after: input.beforeAfter ?? null,
+      review_requested: input.reviewRequested ?? false,
+      endorsements: input.endorsements ?? [],
     })
     .select()
     .single();
@@ -576,12 +633,22 @@ export async function updateProof(id: string, patch: Partial<Proof>): Promise<vo
   if (patch.title !== undefined) dbPatch.title = patch.title;
   if (patch.description !== undefined) dbPatch.description = patch.description;
   if (patch.photoUrl !== undefined) dbPatch.photo_url = patch.photoUrl;
+  if (patch.photos !== undefined) dbPatch.photos = patch.photos;
   if (patch.links !== undefined) dbPatch.links = patch.links;
   if (patch.date !== undefined) dbPatch.date = patch.date;
   if (patch.folderId !== undefined) dbPatch.folder_id = patch.folderId;
   if (patch.pinned !== undefined) dbPatch.pinned = patch.pinned;
   if (patch.visibility !== undefined) dbPatch.visibility = patch.visibility;
   if (patch.verification !== undefined) dbPatch.verification = patch.verification;
+  if (patch.skills !== undefined) dbPatch.skills = patch.skills;
+  if (patch.whatBuilt !== undefined) dbPatch.what_built = patch.whatBuilt;
+  if (patch.whatWentWrong !== undefined) dbPatch.what_went_wrong = patch.whatWentWrong;
+  if (patch.whatLearned !== undefined) dbPatch.what_learned = patch.whatLearned;
+  if (patch.mediaUrl !== undefined) dbPatch.media_url = patch.mediaUrl;
+  if (patch.mediaKind !== undefined) dbPatch.media_kind = patch.mediaKind;
+  if (patch.beforeAfter !== undefined) dbPatch.before_after = patch.beforeAfter;
+  if (patch.reviewRequested !== undefined) dbPatch.review_requested = patch.reviewRequested;
+  if (patch.endorsements !== undefined) dbPatch.endorsements = patch.endorsements;
   const { error } = await client().from("proofs").update(dbPatch).eq("id", id);
   if (error) throw new Error(error.message);
 }
@@ -690,19 +757,110 @@ export async function loadProofById(
   const { data, error } = await db.from("proofs").select("*").eq("id", id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return null;
+
+  const proof = mapProof(data as Row);
   const ownerId = (data as Row).owner_id as string;
-  const bundle = await bundleFor(
-    (await db.from("public_profiles").select("*").eq("id", ownerId).maybeSingle()).data as Row,
-    viewerId,
-  );
-  const proof = bundle.proofs.find((p) => p.id === id);
-  if (!proof) return null; // private and not yours
+  const isOwner = viewerId === ownerId;
+  if (!isOwner && proof.visibility === "private") return null;
+
+  const [profileRes, folderRes] = await Promise.all([
+    db.from("public_profiles").select("*").eq("id", ownerId).maybeSingle(),
+    proof.folderId
+      ? db.from("folders").select("*").eq("id", proof.folderId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+
+  if (!profileRes.data) return null;
+  const profile = mapProfile(profileRes.data as Row);
+  const folder = folderRes.data ? mapFolder(folderRes.data as Row) : null;
+
+  await Promise.all([attachPhotoUrls([proof]), attachProfileAssetUrls(profile)]);
+  return { proof, folder, profile, isOwner };
+}
+
+export async function signInWithGithub(next?: string): Promise<void> {
+  const back = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  const { error } = await client().auth.signInWithOAuth({
+    provider: "github",
+    options: {
+      redirectTo: `${window.location.origin}/auth/callback${back ? `?next=${encodeURIComponent(back)}` : ""}`,
+      scopes: "read:user public_repo",
+    },
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function submitReport(proofId: string, reason: string): Promise<void> {
+  const db = client();
+  const { data: userData } = await db.auth.getUser();
+  const { error } = await db.from("reports").insert({
+    proof_id: proofId,
+    reporter_id: userData.user?.id ?? null,
+    reason: reason.trim().slice(0, 500),
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function submitFeedback(message: string, page: string): Promise<void> {
+  const db = client();
+  const { data: userData } = await db.auth.getUser();
+  const { error } = await db.from("feedback").insert({
+    user_id: userData.user?.id ?? null,
+    message: message.trim().slice(0, 1000),
+    page,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function loadProofNotes(
+  proofId: string,
+): Promise<{ id: string; authorName: string; role: string; note: string; createdAt: string }[]> {
+  const { data, error } = await client()
+    .from("proof_notes")
+    .select("id, author_name, role, note, created_at")
+    .eq("proof_id", proofId)
+    .order("created_at", { ascending: true });
+  if (error) return [];
+  return ((data ?? []) as Row[]).map((r) => ({
+    id: str(r.id),
+    authorName: str(r.author_name) || "Anonymous",
+    role: str(r.role) || "Peer",
+    note: str(r.note),
+    createdAt: str(r.created_at),
+  }));
+}
+
+export async function addProofNote(
+  proofId: string,
+  input: { authorName: string; role: string; note: string },
+): Promise<{ id: string; authorName: string; role: string; note: string; createdAt: string }> {
+  const db = client();
+  const { data: userData } = await db.auth.getUser();
+  const { data, error } = await db
+    .from("proof_notes")
+    .insert({
+      proof_id: proofId,
+      author_id: userData.user?.id ?? null,
+      author_name: input.authorName.trim().slice(0, 40) || "Anonymous",
+      role: input.role.trim().slice(0, 24) || "Peer",
+      note: input.note.trim().slice(0, 280),
+    })
+    .select("id, author_name, role, note, created_at")
+    .single();
+  if (error) throw new Error(error.message);
+  const r = data as Row;
   return {
-    proof,
-    folder: bundle.folders.find((f) => f.id === proof.folderId) ?? null,
-    profile: bundle.profile,
-    isOwner: viewerId === ownerId,
+    id: str(r.id),
+    authorName: str(r.author_name) || "Anonymous",
+    role: str(r.role) || "Peer",
+    note: str(r.note),
+    createdAt: str(r.created_at),
   };
+}
+
+export async function deleteProofNote(noteId: string): Promise<void> {
+  const { error } = await client().from("proof_notes").delete().eq("id", noteId);
+  if (error) throw new Error(error.message);
 }
 
 // ---------------------------------------------------------------- follows

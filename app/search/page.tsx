@@ -250,7 +250,7 @@ export default function SearchPage() {
 
         {!typed && (
           <div className="search-empty">
-            <p className="text-[13px] font-semibold">Search Archiv</p>
+            <p className="text-[13px] font-semibold">Search Archivv</p>
             <p className="mt-1 text-[12px] leading-relaxed" style={{ color: "var(--muted)" }}>
               Type a name, a skill or a word from a proof. Public proofs and the people who posted them come up as you
               type.

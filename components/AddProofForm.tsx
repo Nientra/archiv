@@ -1,28 +1,72 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Award,
+  Camera,
   Check,
   ChevronDown,
-  Code2,
-  Github,
+  Globe,
   ImagePlus,
+  Link2,
   Loader2,
   Lock,
-  Globe,
+  ShieldCheck,
+  Sparkles,
   X,
 } from "lucide-react";
 import { compressPhoto } from "@/lib/image";
-import { todayIso } from "@/lib/format";
+import { hostOf, todayIso } from "@/lib/format";
 import * as store from "@/lib/store";
 import { verifyCertificate, verifyGithub, verifyLeetcode } from "@/lib/verify";
 import type { Folder, Section, Verification } from "@/lib/types";
 import { VerificationBadge } from "./Badge";
-import { ErrorLine, FolderSheet } from "./Sheets";
+import { ErrorLine } from "./Sheets";
 
-type SourceKey = "github" | "leetcode" | "certificate";
+type DetectedLink =
+  | { kind: "github"; label: string; value: string }
+  | { kind: "leetcode"; label: string; value: string }
+  | { kind: "social"; label: string; value: string }
+  | { kind: "web"; label: string; value: string }
+  | null;
+
+function detectLink(raw: string): DetectedLink {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+
+  // GitHub repo URL or owner/repo shorthand
+  if (/^https?:\/\/(www\.)?github\.com\/[^/\s]+\/[^/\s#?]+/i.test(withProto)) {
+    return { kind: "github", label: "GitHub repo", value: withProto };
+  }
+  if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed)) {
+    return { kind: "github", label: "GitHub repo", value: trimmed };
+  }
+
+  // LeetCode profile URL
+  const lc = withProto.match(/^https?:\/\/(www\.)?leetcode\.com\/(?:u\/)?([A-Za-z0-9_-]{2,32})\/?$/i);
+  if (lc) {
+    return { kind: "leetcode", label: "LeetCode profile", value: lc[2] };
+  }
+
+  // Social post links (kept honest as self-attested external links — no scraping)
+  try {
+    const u = new URL(withProto);
+    const h = u.hostname.replace(/^www\./, "").toLowerCase();
+    if (h === "x.com" || h === "twitter.com") {
+      return { kind: "social", label: "X post", value: u.toString() };
+    }
+    if (h === "linkedin.com" || h.endsWith(".linkedin.com")) {
+      return { kind: "social", label: "LinkedIn post", value: u.toString() };
+    }
+    if (h === "instagram.com" || h.endsWith(".instagram.com")) {
+      return { kind: "social", label: "Instagram post", value: u.toString() };
+    }
+    return { kind: "web", label: hostOf(u.toString()), value: u.toString() };
+  } catch {
+    return null;
+  }
+}
 
 export function AddProofForm({
   userId,
@@ -37,129 +81,113 @@ export function AddProofForm({
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
 
-  const [date, setDate] = useState(todayIso());
   const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [sectionId, setSectionId] = useState<string | null>(sections[0]?.id ?? null);
-  const [newSection, setNewSection] = useState(false);
-  const [newSectionName, setNewSectionName] = useState("");
-  const [sectionBusy, setSectionBusy] = useState(false);
-  const [folderId, setFolderId] = useState<string | null>(null);
-  const [visibility, setVisibility] = useState<"private" | "public">("private");
-  const [verification, setVerification] = useState<Verification>({ status: "self" });
   const [linkUrl, setLinkUrl] = useState("");
+  const [description, setDescription] = useState("");
+  const [date, setDate] = useState(todayIso());
+  const [folderId, setFolderId] = useState<string>(folders[0]?.id ?? "");
+  const [sectionId, setSectionId] = useState<string>(sections[0]?.id ?? "");
+  const [visibility, setVisibility] = useState<"private" | "public">("private");
+  const [skillsText, setSkillsText] = useState("");
+  const [whatBuilt, setWhatBuilt] = useState("");
+  const [whatWentWrong, setWhatWentWrong] = useState("");
+  const [whatLearned, setWhatLearned] = useState("");
+  const [moreOpen, setMoreOpen] = useState(false);
 
-  const [repo, setRepo] = useState("");
-  const [leetcode, setLeetcode] = useState("");
-  const [certUrl, setCertUrl] = useState("");
+  const [verification, setVerification] = useState<Verification>({ status: "self" });
+  const [verifying, setVerifying] = useState(false);
 
-  const [fetching, setFetching] = useState<SourceKey | null>(null);
-  const [fetched, setFetched] = useState<Verification | null>(null);
+  const [newSectionOpen, setNewSectionOpen] = useState(false);
+  const [newSectionName, setNewSectionName] = useState("");
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [creating, setCreating] = useState(false);
+
   const [photos, setPhotos] = useState<{ blob: Blob; dataUrl: string }[]>([]);
-  const photo = photos[0] ?? null;
   const [photoBusy, setPhotoBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [folderSheet, setFolderSheet] = useState(false);
-  // Verification lives behind one collapsed disclosure — the main form is
-  // photo + caption + folder + visibility, like Instagram or LinkedIn.
-  const [verifyOpen, setVerifyOpen] = useState(false);
 
-  // The hierarchy is section -> folder -> proof, and both levels are chosen
-  // here. Sections and folders arrive asynchronously, so default the section to
-  // the first one and the folder to the first folder inside that section.
-  const sectionFolders = folders.filter((f) => f.sectionId === sectionId);
-  const activeSection = sections.find((s) => s.id === sectionId) ?? null;
+  const detected = useMemo(() => detectLink(linkUrl), [linkUrl]);
+  const sectionFolders = useMemo(
+    () => (sectionId ? folders.filter((f) => f.sectionId === sectionId) : folders),
+    [folders, sectionId],
+  );
 
+  async function createSectionInline() {
+    const name = newSectionName.trim();
+    if (!name) return;
+    setCreating(true);
+    setError("");
+    try {
+      const created = await store.addSection(userId, name, visibility);
+      await onFoldersChanged();
+      setSectionId(created.id);
+      setFolderId("");
+      setNewSectionName("");
+      setNewSectionOpen(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not create section.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function createFolderInline() {
+    const name = newFolderName.trim();
+    if (!name) return;
+    setCreating(true);
+    setError("");
+    try {
+      const created = await store.addFolder(userId, name, undefined, sectionId || null);
+      await onFoldersChanged();
+      setFolderId(created.id);
+      setNewFolderName("");
+      setNewFolderOpen(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not create folder.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  // URL prefill support (for share links, bookmarks, and section "+ Add" buttons)
   useEffect(() => {
-    if (sections.length === 0) return;
-    if (!sectionId || !sections.some((s) => s.id === sectionId)) setSectionId(sections[0].id);
-  }, [sections, sectionId]);
-
-  // Entry points on the profile link here with the section already chosen
-  // (/add?section=<id>), so the plus on a section header opens this same form.
-  useEffect(() => {
-    if (typeof window === "undefined" || sections.length === 0) return;
+    if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    const wanted = params.get("section");
-    if (wanted && sections.some((s) => s.id === wanted)) {
-      setSectionId(wanted);
-      const wantedFolder = params.get("folder");
-      if (wantedFolder && folders.some((f) => f.id === wantedFolder)) setFolderId(wantedFolder);
+    const t = params.get("title");
+    const u = params.get("url");
+    const n = params.get("notes");
+    const s = params.get("section");
+    const f = params.get("folder");
+    if (t) setTitle(t.slice(0, 120));
+    if (u) setLinkUrl(u);
+    if (n) {
+      setDescription(n.slice(0, 500));
+      setMoreOpen(true);
     }
-  }, [sections.length]);
+    if (s && sections.some((sec) => sec.id === s)) setSectionId(s);
+    if (f && folders.some((fol) => fol.id === f)) setFolderId(f);
+  }, [sections, folders]);
 
+  // Global Ctrl+V screenshot paste support
   useEffect(() => {
-    if (sectionFolders.length === 0) {
-      if (folderId) setFolderId(null);
-      return;
+    function onPaste(e: ClipboardEvent) {
+      const items = Array.from(e.clipboardData?.items ?? []);
+      const imgItem = items.find((item) => item.type.startsWith("image/"));
+      if (!imgItem) return;
+      const file = imgItem.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      void addFiles([file]);
     }
-    if (!folderId || !sectionFolders.some((f) => f.id === folderId)) setFolderId(sectionFolders[0].id);
-  }, [folders, sectionId]);
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
 
-  async function fetchGithub() {
-    setFetching("github");
-    setError("");
-    try {
-      const fact = await verifyGithub(repo);
-      setFetched({
-        status: "verified",
-        provider: "github",
-        label: fact.label,
-        sourceUrl: fact.sourceUrl,
-        fact: fact.fact,
-        checkedAt: new Date().toISOString(),
-      });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not fetch that repository.");
-    } finally {
-      setFetching(null);
-    }
-  }
-
-  async function fetchLeetcode() {
-    setFetching("leetcode");
-    setError("");
-    try {
-      const fact = await verifyLeetcode(leetcode);
-      setFetched({
-        status: "verified",
-        provider: "leetcode",
-        label: fact.label,
-        sourceUrl: fact.sourceUrl,
-        fact: fact.fact,
-        checkedAt: new Date().toISOString(),
-      });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not fetch that LeetCode profile.");
-    } finally {
-      setFetching(null);
-    }
-  }
-
-  async function fetchCertificate() {
-    setFetching("certificate");
-    setError("");
-    try {
-      const fact = await verifyCertificate(certUrl);
-      setFetched({
-        status: "verified",
-        provider: "certificate",
-        label: fact.label,
-        sourceUrl: fact.sourceUrl,
-        fact: fact.fact,
-        checkedAt: new Date().toISOString(),
-      });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not fetch that certificate link.");
-    } finally {
-      setFetching(null);
-    }
-  }
-
-  async function pickPhotos(files: FileList | null) {
-    const list = Array.from(files ?? []);
+  async function addFiles(list: File[]) {
     if (list.length === 0) return;
     setPhotoBusy(true);
     setError("");
@@ -169,19 +197,45 @@ export function AddProofForm({
         const compressed = await compressPhoto(file);
         next.push({ blob: compressed.blob, dataUrl: compressed.dataUrl });
       }
-      setPhotos(next);
+      setPhotos((prev) => [...prev, ...next].slice(0, 6));
     } catch (e) {
       setError(e instanceof Error ? e.message : "That photo could not be prepared.");
-      setPhotos([]);
     } finally {
       setPhotoBusy(false);
+    }
+  }
+
+  async function runVerify() {
+    if (!detected || detected.kind === "social") return;
+    setVerifying(true);
+    setError("");
+    try {
+      const fact =
+        detected.kind === "github"
+          ? await verifyGithub(detected.value)
+          : detected.kind === "leetcode"
+            ? await verifyLeetcode(detected.value)
+            : await verifyCertificate(detected.value);
+
+      setVerification({
+        status: "verified",
+        provider: fact.provider,
+        label: fact.label,
+        sourceUrl: fact.sourceUrl,
+        fact: fact.fact,
+        checkedAt: new Date().toISOString(),
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not verify that link.");
+    } finally {
+      setVerifying(false);
     }
   }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) {
-      setError("Give the proof a title — one line about what you did.");
+      setError("Add a short title about what you built or learned.");
       return;
     }
     setSaving(true);
@@ -189,391 +243,440 @@ export function AddProofForm({
     try {
       const uploaded: string[] = [];
       for (const item of photos) {
-        // A failed upload is a failed save: never a proof that quietly lost its photo.
         uploaded.push(await store.uploadPhoto(userId, item));
       }
-      const photoUrl: string | null = uploaded[0] ?? null;
+
+      const cleanLink = linkUrl.trim();
+      const linkEntry =
+        cleanLink && detected
+          ? [
+              {
+                label: detected.label,
+                url: /^https?:\/\//i.test(cleanLink)
+                  ? cleanLink
+                  : detected.kind === "github"
+                    ? `https://github.com/${cleanLink}`
+                    : `https://${cleanLink}`,
+              },
+            ]
+          : [];
+
+      const skills = skillsText
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 8);
+
       const proof = await store.addProof(userId, {
-        folderId,
-        sectionId: sectionId ?? undefined,
+        folderId: folderId || null,
+        sectionId: sectionId || null,
         title: title.trim(),
         description: description.trim(),
-        photoUrl,
+        photoUrl: uploaded[0] ?? null,
         photos: uploaded,
-        links: linkUrl.trim() ? [{ label: "Proof link", url: linkUrl.trim() }] : [],
+        links: linkEntry,
         date,
         pinned: false,
         visibility,
         verification,
+        skills,
+        whatBuilt: whatBuilt.trim(),
+        whatWentWrong: whatWentWrong.trim(),
+        whatLearned: whatLearned.trim(),
       });
+
       router.push(`/p/${proof.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the proof.");
+      setError(err instanceof Error ? err.message : "Could not save this proof.");
       setSaving(false);
     }
   }
 
-  const activeFolder = folders.find((f) => f.id === folderId) ?? null;
-
-  async function createSection() {
-    const title = newSectionName.trim();
-    if (!title) return;
-    setSectionBusy(true);
-    setError("");
-    try {
-      const created = await store.addSection(userId, title, "private");
-      await onFoldersChanged();
-      setSectionId(created.id);
-      setNewSection(false);
-      setNewSectionName("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create the section.");
-    } finally {
-      setSectionBusy(false);
-    }
-  }
-
   return (
-    <form onSubmit={save} className="space-y-4 px-4 pt-3">
-      {/* photo first — like Instagram: photo + caption, done */}
-      <section>
-        <div
-          className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed p-3"
-          style={{ borderColor: "#dfc5a6" }}
-          onClick={() => fileRef.current?.click()}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") fileRef.current?.click();
-          }}
-        >
-          {photo ? (
-            <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photo.dataUrl} alt="Proof photo preview" className="h-16 w-16 rounded-xl object-cover" />
-              <span className="flex-1 text-[11.5px]" style={{ color: "var(--muted)" }}>
-                {photos.length > 1 ? `${photos.length} photos ready` : "Photo ready"} · compressed before upload
-              </span>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setPhotos([]);
-                  if (fileRef.current) fileRef.current.value = "";
-                }}
-                className="rounded-full p-1.5"
-                style={{ color: "var(--muted)" }}
-                aria-label="Remove photo"
-              >
-                <X size={15} />
-              </button>
-            </>
-          ) : (
-            <>
-              <span className="flex h-10 w-10 items-center justify-center rounded-full" style={{ background: "var(--peach)", color: "var(--accent)" }}>
-                {photoBusy ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={17} />}
-              </span>
-              <span className="flex-1 text-[11.5px]" style={{ color: "var(--muted)" }}>
-                Add photos — resized to 1600px before they are saved
-              </span>
-            </>
-          )}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="hidden"
-            onChange={(e) => void pickPhotos(e.target.files)}
-          />
-        </div>
-      </section>
+    <form onSubmit={save} className="space-y-4">
+      {error && <ErrorLine message={error} />}
 
-      {/* title + what you learned */}
-      <section>
+      {/* 1. Headline — one clear line */}
+      <div>
         <input
-          className="field"
+          autoFocus
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="What did you learn or ship? One line."
+          placeholder="What did you learn or ship?"
           maxLength={120}
+          className="w-full bg-transparent text-[22px] font-bold tracking-tight outline-none placeholder:opacity-45 sm:text-[26px]"
+          style={{ color: "var(--text)" }}
           required
         />
-        <textarea
-          className="field mt-2"
-          rows={3}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="A little more: what clicked, what is next (optional)"
-          maxLength={500}
-        />
-      </section>
+      </div>
 
-      {/* section */}
-      <section>
-        <p className="label mb-2">Section</p>
-        <div className="flex flex-wrap gap-2">
-          {sections.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setSectionId(s.id)}
-              aria-pressed={sectionId === s.id}
-              className={`chip ${sectionId === s.id ? "" : "neutral"}`}
-              style={sectionId === s.id ? { background: "linear-gradient(100deg,#f6a97a,#e07a3f)", color: "var(--on-accent)" } : undefined}
-            >
-              {s.title}
-            </button>
-          ))}
-          <button type="button" className="chip add" onClick={() => setNewSection(true)}>
-            + New section
-          </button>
-        </div>
-        {newSection && (
-          <div className="mt-2 flex items-center gap-2">
-            <input
-              className="field"
-              value={newSectionName}
-              onChange={(e) => setNewSectionName(e.target.value)}
-              placeholder="Section name, e.g. Placements"
-              maxLength={40}
-              autoFocus
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void createSection();
-                }
-              }}
-            />
+      {/* 2. Smart link box with instant detection */}
+      <div className="space-y-2">
+        <div
+          className="flex items-center gap-2 rounded-2xl border px-3.5 py-2.5"
+          style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
+        >
+          <Link2 size={16} className="shrink-0" style={{ color: "var(--muted)" }} />
+          <input
+            value={linkUrl}
+            onChange={(e) => {
+              setLinkUrl(e.target.value);
+              if (verification.status === "verified") setVerification({ status: "self" });
+            }}
+            placeholder="Paste GitHub repo, LeetCode, certificate, X/LinkedIn, or any link (optional)"
+            className="flex-1 bg-transparent text-[13.5px] outline-none"
+            style={{ color: "var(--text)" }}
+          />
+          {linkUrl && (
             <button
               type="button"
-              className="btn small"
-              onClick={() => void createSection()}
-              disabled={sectionBusy || !newSectionName.trim()}
-            >
-              {sectionBusy ? <Loader2 size={13} className="animate-spin" /> : "Add"}
-            </button>
-            <button
-              type="button"
-              className="rounded-full p-1.5"
-              style={{ color: "var(--muted)" }}
-              aria-label="Cancel new section"
               onClick={() => {
-                setNewSection(false);
-                setNewSectionName("");
+                setLinkUrl("");
+                setVerification({ status: "self" });
               }}
+              aria-label="Clear link"
+              style={{ color: "var(--muted)" }}
             >
               <X size={15} />
             </button>
+          )}
+        </div>
+
+        {detected && verification.status !== "verified" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            {detected.kind === "social" ? (
+              <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>
+                Detected {detected.label} · saved as <strong>self-attested</strong> external link
+              </span>
+            ) : (
+              <>
+                <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>
+                  Detected {detected.label}
+                </span>
+                <button
+                  type="button"
+                  onClick={runVerify}
+                  disabled={verifying}
+                  className="btn small"
+                  style={{ borderColor: "var(--sage-line)", color: "var(--sage-ink)", background: "var(--sage-bg)" }}
+                >
+                  {verifying ? <Loader2 size={12} className="animate-spin" /> : <ShieldCheck size={13} />}
+                  {detected.kind === "web" ? "Check live link" : `Verify ${detected.label}`}
+                </button>
+              </>
+            )}
           </div>
         )}
-        {sections.length === 0 && (
-          <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>
-            No sections yet. Create the first one here and it is selected for this proof.
-          </p>
-        )}
-      </section>
 
-      {/* folder */}
-      <section>
-        <p className="label mb-2">Folder</p>
-        <div className="flex flex-wrap gap-2">
-          {sectionFolders.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setFolderId(f.id)}
-              aria-pressed={folderId === f.id}
-              className={`chip ${folderId === f.id ? "" : "neutral"}`}
-              style={folderId === f.id ? { background: "linear-gradient(100deg,#f6a97a,#e07a3f)", color: "var(--on-accent)" } : undefined}
-            >
-              {f.name}
-            </button>
-          ))}
-          <button type="button" className="chip add" onClick={() => setFolderSheet(true)}>
-            + New folder
+        {verification.status === "verified" && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+            style={{ borderColor: "var(--sage-line)", background: "var(--sage-bg)" }}
+          >
+            <VerificationBadge verification={verification} showInfo />
+            <span className="mono text-[10.5px]" style={{ color: "var(--sage-ink)" }}>
+              {verification.fact}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* 3. Camera + Photo / screenshot zone (1-tap camera on mobile, Ctrl+V on PC) */}
+      <div className="space-y-2.5">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-stretch">
+          <button
+            type="button"
+            onClick={() => cameraRef.current?.click()}
+            className="flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-[13px] font-semibold transition active:scale-[0.98]"
+            style={{
+              borderColor: "var(--accent)",
+              background: "var(--peach)",
+              color: "var(--accent-deep)",
+            }}
+          >
+            <Camera size={18} />
+            <span>Take photo</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const files = Array.from(e.dataTransfer.files ?? []).filter((f) => f.type.startsWith("image/"));
+              void addFiles(files);
+            }}
+            className="flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-2xl border border-dashed px-3 py-3 text-[13px] font-semibold transition active:scale-[0.98]"
+            style={{ borderColor: "var(--line-2)", background: "var(--panel-2)", color: "var(--text)" }}
+          >
+            {photoBusy ? <Loader2 size={17} className="animate-spin" /> : <ImagePlus size={18} style={{ color: "var(--muted)" }} />}
+            <span className="truncate">
+              {photos.length > 0 ? `${photos.length} added · more` : "Gallery / Paste"}
+            </span>
           </button>
         </div>
-        {sectionFolders.length === 0 && (
-          <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>
-            {activeSection
-              ? `No folders in ${activeSection.title} yet. The proof can live directly in the section, or make the first folder here.`
-              : "No folders yet. The proof can live directly in the section, or make the first folder here."}
-          </p>
-        )}
-      </section>
 
-      {/* visibility */}
-      <section>
-        <p className="label mb-2">Who can see it</p>
-        <div className="flex gap-2">
+        <p className="mono hidden px-1 text-[10px] sm:block" style={{ color: "var(--muted-2)" }}>
+          Tip: Drag an image onto Gallery or press Ctrl+V anywhere to paste a screenshot.
+        </p>
+
+        {/* Native rear camera input for mobile */}
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={(e) => {
+            void addFiles(Array.from(e.target.files ?? []));
+            e.target.value = "";
+          }}
+        />
+        {/* Multi-photo gallery input */}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            void addFiles(Array.from(e.target.files ?? []));
+            e.target.value = "";
+          }}
+        />
+
+        {photos.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {photos.map((p, idx) => (
+              <div key={idx} className="relative h-16 w-16 overflow-hidden rounded-xl border" style={{ borderColor: "var(--line)" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.dataUrl} alt="" className="h-full w-full object-cover" />
+                <button
+                  type="button"
+                  aria-label="Remove image"
+                  onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                  className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full"
+                  style={{ background: "rgba(15,23,42,0.72)", color: "#fff" }}
+                >
+                  <X size={11} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 4. Compact control row: Visibility, Folder, More details */}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <div
+          className="inline-flex rounded-full border p-0.5"
+          style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
+        >
           <button
             type="button"
             onClick={() => setVisibility("private")}
-            className={`flex flex-1 items-center gap-2 rounded-xl border p-2.5 text-left ${visibility === "private" ? "" : ""}`}
-            style={{ borderColor: visibility === "private" ? "var(--accent)" : "var(--line)", background: "var(--panel)" }}
+            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-semibold transition"
+            style={{
+              background: visibility === "private" ? "var(--panel)" : "transparent",
+              color: visibility === "private" ? "var(--text)" : "var(--muted)",
+            }}
           >
-            <Lock size={14} style={{ color: visibility === "private" ? "var(--accent)" : "var(--muted)" }} />
-            <span>
-              <span className="block text-[11.5px] font-semibold">Private</span>
-              <span className="block text-[10px]" style={{ color: "var(--muted)" }}>Only you</span>
-            </span>
+            <Lock size={12} /> Private
           </button>
           <button
             type="button"
             onClick={() => setVisibility("public")}
-            className="flex flex-1 items-center gap-2 rounded-xl border p-2.5 text-left"
-            style={{ borderColor: visibility === "public" ? "var(--accent)" : "var(--line)", background: "var(--panel)" }}
+            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-semibold transition"
+            style={{
+              background: visibility === "public" ? "var(--panel)" : "transparent",
+              color: visibility === "public" ? "var(--accent-deep)" : "var(--muted)",
+            }}
           >
-            <Globe size={14} style={{ color: visibility === "public" ? "var(--accent)" : "var(--muted)" }} />
-            <span>
-              <span className="block text-[11.5px] font-semibold">Public</span>
-              <span className="block text-[10px]" style={{ color: "var(--muted)" }}>On your profile</span>
-            </span>
+            <Globe size={12} /> Public
           </button>
         </div>
-      </section>
 
-      {/* verify — collapsed by default; everything about sources lives here */}
-      <section className="rounded-2xl border" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+        {/* Section selector (+ inline create) */}
+        <select
+          value={sectionId}
+          onChange={(e) => {
+            if (e.target.value === "__new__") {
+              setNewSectionOpen(true);
+              return;
+            }
+            const nextId = e.target.value;
+            setSectionId(nextId);
+            const firstFolder = nextId
+              ? folders.find((f) => f.sectionId === nextId)
+              : folders[0];
+            setFolderId(firstFolder?.id ?? "");
+          }}
+          aria-label="Section"
+          className="rounded-full border px-3.5 py-2 text-[12px] font-semibold outline-none"
+          style={{ borderColor: "var(--line)", background: "var(--panel-2)", color: "var(--text)" }}
+        >
+          <option value="">No section</option>
+          {sections.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.title}
+            </option>
+          ))}
+          <option value="__new__">+ New section</option>
+        </select>
+
+        {/* Folder selector (+ inline create) */}
+        <select
+          value={folderId}
+          onChange={(e) => {
+            if (e.target.value === "__new__") {
+              setNewFolderOpen(true);
+              return;
+            }
+            setFolderId(e.target.value);
+          }}
+          aria-label="Folder"
+          className="rounded-full border px-3.5 py-2 text-[12px] font-semibold outline-none"
+          style={{ borderColor: "var(--line)", background: "var(--panel-2)", color: "var(--text)" }}
+        >
+          <option value="">No folder</option>
+          {sectionFolders.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name}
+            </option>
+          ))}
+          <option value="__new__">+ New folder</option>
+        </select>
+
         <button
           type="button"
-          onClick={() => setVerifyOpen((v) => !v)}
-          aria-expanded={verifyOpen}
-          className="flex w-full items-center justify-between px-3.5 py-3 text-left"
+          onClick={() => setMoreOpen((v) => !v)}
+          className="inline-flex items-center gap-1 rounded-full border px-3.5 py-2 text-[12px] font-semibold"
+          style={{ borderColor: "var(--line)", color: "var(--muted)" }}
         >
-          <span className="flex items-center gap-2 text-[12px] font-semibold">
-            Verify (optional)
-            {verification.status === "verified" && (
-              <span className="flex items-center gap-1 text-[11px]" style={{ color: "var(--sage-ink)" }}>
-                <Check size={12} /> Verified
-              </span>
-            )}
-          </span>
+          <Sparkles size={12} />
+          More details
           <ChevronDown
-            size={15}
-            style={{ color: "var(--muted)", transform: verifyOpen ? "rotate(180deg)" : undefined }}
+            size={13}
+            style={{ transform: moreOpen ? "rotate(180deg)" : undefined, transition: "transform 150ms ease" }}
           />
         </button>
-        {verifyOpen && (
-          <div className="space-y-3 border-t px-3.5 py-3" style={{ borderColor: "var(--line)" }}>
-            <div>
-              <div className="flex items-center gap-2">
-                <Github size={15} style={{ color: "var(--muted)" }} />
-                <span className="text-[12px] font-semibold">GitHub repository</span>
-                {verification.provider === "github" && <Check size={13} style={{ color: "var(--sage-ink)" }} />}
-              </div>
-              <div className="mt-2 flex gap-2">
-                <input className="field flex-1" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repo or the repo URL" />
-                <button type="button" className="btn small" onClick={fetchGithub} disabled={fetching !== null || !repo.trim()}>
-                  {fetching === "github" ? <Loader2 size={13} className="animate-spin" /> : "Fetch"}
-                </button>
-              </div>
-            </div>
+      </div>
 
-            <div>
-              <div className="flex items-center gap-2">
-                <Code2 size={15} style={{ color: "var(--muted)" }} />
-                <span className="text-[12px] font-semibold">LeetCode profile</span>
-                {verification.provider === "leetcode" && <Check size={13} style={{ color: "var(--sage-ink)" }} />}
-              </div>
-              <div className="mt-2 flex gap-2">
-                <input className="field flex-1" value={leetcode} onChange={(e) => setLeetcode(e.target.value)} placeholder="your LeetCode username" />
-                <button type="button" className="btn small" onClick={fetchLeetcode} disabled={fetching !== null || !leetcode.trim()}>
-                  {fetching === "leetcode" ? <Loader2 size={13} className="animate-spin" /> : "Fetch"}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center gap-2">
-                <Award size={15} style={{ color: "var(--muted)" }} />
-                <span className="text-[12px] font-semibold">Certificate link</span>
-                {verification.provider === "certificate" && <Check size={13} style={{ color: "var(--sage-ink)" }} />}
-              </div>
-              <div className="mt-2 flex gap-2">
-                <input className="field flex-1" value={certUrl} onChange={(e) => setCertUrl(e.target.value)} placeholder="https://… certificate or credential page" inputMode="url" />
-                <button type="button" className="btn small" onClick={fetchCertificate} disabled={fetching !== null || !certUrl.trim()}>
-                  {fetching === "certificate" ? <Loader2 size={13} className="animate-spin" /> : "Fetch"}
-                </button>
-              </div>
-              <p className="mt-2 text-[10.5px] leading-relaxed" style={{ color: "var(--muted-2)" }}>
-                A certificate link is checked that the page loads — it proves the link is live, not who issued it or
-                who earned it. Nothing here is shown as verified unless it was fetched.
-              </p>
-            </div>
-
-            {fetched && (
-              <div className="rounded-2xl border p-3" style={{ borderColor: "var(--sage-line)", background: "#fbfdf8" }}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11.5px] font-semibold" style={{ color: "var(--sage-ink)" }}>
-                    Fetched — not typed
-                  </span>
-                  <VerificationBadge verification={fetched} compact />
-                </div>
-                <p className="mono mt-2 break-words text-[10.5px]" style={{ color: "#40532f" }}>
-                  {fetched.fact}
-                </p>
-                <div className="mt-2 flex items-center justify-between gap-2">
-                  <a href={fetched.sourceUrl} target="_blank" rel="noreferrer" className="mono truncate text-[10px]" style={{ color: "var(--sage-ink)" }}>
-                    {fetched.sourceUrl}
-                  </a>
-                  <div className="flex gap-1.5">
-                    <button type="button" className="btn small" onClick={() => { setFetched(null); setVerification({ status: "self" }); }}>
-                      <X size={12} />
-                    </button>
-                    <button type="button" className="btn small fill" onClick={() => setVerification(fetched)}>
-                      Use this proof
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div>
-              <p className="label mb-2">Proof link (optional)</p>
-              <input className="field" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://…" inputMode="url" />
-            </div>
-
-            <div>
-              <p className="text-[11px] font-semibold">This proof will show</p>
-              <div className="mt-2 flex items-center gap-2">
-                <VerificationBadge verification={verification} />
-                {verification.fact && (
-                  <span className="mono truncate text-[10px]" style={{ color: "var(--muted-2)" }}>
-                    {verification.fact}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <ErrorLine message={error} />
-
-      <button type="submit" className="btn fill w-full" disabled={saving}>
-        {saving ? <Loader2 size={16} className="animate-spin" /> : null}
-        {saving ? "Saving…" : "Save proof"}
-      </button>
-      <p className="mono pb-2 text-center text-[9.5px]" style={{ color: "var(--muted-2)" }}>
-        {activeFolder
-          ? `goes to ${activeSection ? `${activeSection.title} › ` : ""}${activeFolder.name}`
-          : activeSection
-            ? `in ${activeSection.title} · no folder yet`
-            : "no section yet"} · {date} · {visibility}
-      </p>
-
-      {folderSheet && (
-        <FolderSheet
-          onClose={() => setFolderSheet(false)}
-          onSave={async (name, color) => {
-            const created = await store.addFolder(userId, name, color, sectionId);
-            await onFoldersChanged();
-            setFolderId(created.id);
-          }}
-        />
+      {/* Inline creators when user picks "+ New section" or "+ New folder" */}
+      {newSectionOpen && (
+        <div className="flex items-center gap-2 rounded-2xl border p-2.5" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+          <input
+            autoFocus
+            value={newSectionName}
+            onChange={(e) => setNewSectionName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void createSectionInline();
+              }
+            }}
+            placeholder="New section name (e.g. Projects)"
+            className="flex-1 bg-transparent px-2 text-[13px] outline-none"
+            style={{ color: "var(--text)" }}
+          />
+          <button type="button" onClick={() => void createSectionInline()} disabled={creating || !newSectionName.trim()} className="btn small fill">
+            Add
+          </button>
+          <button type="button" onClick={() => setNewSectionOpen(false)} aria-label="Cancel" className="p-1" style={{ color: "var(--muted)" }}>
+            <X size={14} />
+          </button>
+        </div>
       )}
+
+      {newFolderOpen && (
+        <div className="flex items-center gap-2 rounded-2xl border p-2.5" style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}>
+          <input
+            autoFocus
+            value={newFolderName}
+            onChange={(e) => setNewFolderName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void createFolderInline();
+              }
+            }}
+            placeholder="New folder name (e.g. React)"
+            className="flex-1 bg-transparent px-2 text-[13px] outline-none"
+            style={{ color: "var(--text)" }}
+          />
+          <button type="button" onClick={() => void createFolderInline()} disabled={creating || !newFolderName.trim()} className="btn small fill">
+            Add
+          </button>
+          <button type="button" onClick={() => setNewFolderOpen(false)} aria-label="Cancel" className="p-1" style={{ color: "var(--muted)" }}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* 5. Progressive disclosure: optional notes, prompts, skills, date */}
+      {moreOpen && (
+        <div
+          className="space-y-3 rounded-2xl border p-4"
+          style={{ borderColor: "var(--line)", background: "var(--panel-2)" }}
+        >
+          <textarea
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Short summary (optional)"
+            maxLength={500}
+            className="field"
+          />
+
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <input
+              value={skillsText}
+              onChange={(e) => setSkillsText(e.target.value)}
+              placeholder="Skills (comma-separated, e.g. React, SQL)"
+              className="field text-[12.5px]"
+            />
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="field text-[12.5px]"
+            />
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            <input
+              value={whatBuilt}
+              onChange={(e) => setWhatBuilt(e.target.value)}
+              placeholder="What I built"
+              className="field text-[12px]"
+            />
+            <input
+              value={whatWentWrong}
+              onChange={(e) => setWhatWentWrong(e.target.value)}
+              placeholder="What went wrong"
+              className="field text-[12px]"
+            />
+            <input
+              value={whatLearned}
+              onChange={(e) => setWhatLearned(e.target.value)}
+              placeholder="What I learned"
+              className="field text-[12px]"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* 6. Primary action */}
+      <div className="flex items-center justify-end gap-3 border-t pt-4" style={{ borderColor: "var(--line)" }}>
+        <span className="mono hidden text-[10.5px] sm:inline" style={{ color: "var(--muted-2)" }}>
+          {verification.status === "verified" ? "Source verified" : "Self-attested"}
+        </span>
+        <button type="submit" disabled={saving || !title.trim()} className="btn fill w-full sm:w-auto sm:px-8">
+          {saving ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+          {visibility === "public" ? "Save & Publish" : "Save private proof"}
+        </button>
+      </div>
     </form>
   );
 }

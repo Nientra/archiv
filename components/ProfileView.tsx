@@ -37,6 +37,8 @@ import { FolderCard, SectionCardView } from "./Cards";
 import { forgetOwnerAvatar, rememberOwnerAvatar } from "./Chrome";
 import { ProofCard } from "./ProofCard";
 import { StatsBlock } from "./StatsBlock";
+import { ActivityHeatmap } from "./ActivityHeatmap";
+import { DailyCheckIn } from "./DailyCheckIn";
 import ShareCardButton from "./ShareCardButton";
 import { BannerSheet, GoalSheet, IdentitySheet, LinksSheet, LookSheet, PhotoSheet } from "./EditSheets";
 import { CardSheet, FolderSheet, SectionMenuSheet, SectionSheet, ErrorLine } from "./Sheets";
@@ -271,7 +273,7 @@ export function ProfileView({
   }, [profile.theme, profile.themeMode]);
 
   function openProof(proof: Proof) {
-    window.location.href = `/p/${proof.id}`;
+    router.push(`/p/${proof.id}`);
   }
 
   const bgClass =
@@ -541,7 +543,7 @@ export function ProfileView({
 
             {/* The counts and the goal bar live in the edit sheet now: the front
                 stays name, links, buttons and proofs. */}
-            <div className="action-row mt-4 flex gap-2">
+            <div className="action-row mt-4 flex flex-wrap gap-2">
               {!isOwner && (
                 <button
                   type="button"
@@ -562,6 +564,27 @@ export function ProfileView({
                   {isFollowing ? "Following" : viewerId ? "Follow" : "Sign in to follow"}
                 </button>
               )}
+              {!isOwner &&
+                (() => {
+                  const priority: ProfileLinkKind[] = ["linkedin", "x", "website", "github", "instagram", "youtube", "cv", "other"];
+                  const contact =
+                    priority
+                      .map((kind) => links.find((l) => l.kind === kind))
+                      .find((l) => l && safeHref(l.url)) ?? null;
+                  const href = contact ? safeHref(contact.url) : null;
+                  if (!contact || !href) return null;
+                  return (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn flex-1"
+                      title={`Contact via ${contact.label}`}
+                    >
+                      <LinkIcon size={14} /> Contact
+                    </a>
+                  );
+                })()}
               <button type="button" className="btn flex-1" onClick={share}>
                 <Share2 size={14} /> Share profile
               </button>
@@ -769,10 +792,12 @@ export function ProfileView({
         {/* --------------------------------------------------------- numbers */}
         <section className="profile-section">
           <div className="row-head">
-            <h2>Numbers</h2>
+            <h2>Numbers &amp; Progress</h2>
           </div>
-          <div className="px-4">
+          <div className="space-y-4 px-4">
             <StatsBlock bundle={bundle} />
+            <ActivityHeatmap proofs={proofs} weeklyGoal={profile.weeklyGoal ?? 3} />
+            {isOwner && <DailyCheckIn bundle={bundle} onLogged={onChange} />}
           </div>
         </section>
 

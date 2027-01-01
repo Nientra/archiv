@@ -30,8 +30,18 @@ create table if not exists public.profiles (
   location text not null default '',
   links jsonb not null default '[]'::jsonb,
   avatar_url text,
+  banner_url text,
+  theme text not null default 'warm',
+  theme_mode text not null default 'light',
+  background text not null default 'paper',
+  background_url text,
+  background_strength text not null default 'balanced',
   goal_title text not null default '',
   goal_progress int not null default 0 check (goal_progress between 0 and 100),
+  weekly_goal int not null default 3 check (weekly_goal between 1 and 50),
+  is_searchable boolean not null default true,
+  custom_domain text,
+  github_username text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -42,7 +52,8 @@ drop view if exists public.public_profiles;
 create view public.public_profiles
 with (security_invoker = false) as
   select id, username, name, bio, location, links, avatar_url, banner_url, theme, theme_mode,
-         background, background_url, background_strength, goal_title, goal_progress, created_at
+         background, background_url, background_strength, goal_title, goal_progress,
+         weekly_goal, is_searchable, custom_domain, github_username, created_at
   from public.profiles;
 
 grant select on public.public_profiles to anon, authenticated;
@@ -266,10 +277,16 @@ drop policy if exists sections_write_own on public.sections;
 create policy sections_write_own on public.sections
   for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
--- section_cards: public read, write only if you own the parent section.
+-- section_cards: readable only when the parent section is public or owned by the viewer.
 drop policy if exists cards_select_public on public.section_cards;
 create policy cards_select_public on public.section_cards
-  for select using (true);
+  for select using (
+    exists (
+      select 1 from public.sections s
+      where s.id = section_cards.section_id
+        and (s.owner_id = auth.uid() or s.visibility = 'public')
+    )
+  );
 
 drop policy if exists cards_write_own on public.section_cards;
 create policy cards_write_own on public.section_cards
@@ -387,7 +404,8 @@ create policy proof_photos_read_own on storage.objects
     and (storage.foldername(name))[1] = auth.uid()::text
   );
 
--- A public proof's photo is readable by anyone, because the proof itself is.
+-- A public proof's photo (primary or in photos[]) is readable by anyone,
+-- provided the proof's parent section (if any) is also public.
 -- A private proof's photo is not in this set: that object stays owner-only.
 drop policy if exists proof_photos_read_public_proof on storage.objects;
 create policy proof_photos_read_public_proof on storage.objects
@@ -396,8 +414,22 @@ create policy proof_photos_read_public_proof on storage.objects
     and exists (
       select 1
       from public.proofs p
-      where p.photo_url = storage.objects.name
+      where (p.photo_url = storage.objects.name or storage.objects.name = any(p.photos))
         and p.visibility = 'public'
+        and (
+          coalesce(
+            p.section_id,
+            (select f.section_id from public.folders f where f.id = p.folder_id)
+          ) is null
+          or exists (
+            select 1 from public.sections s
+            where s.id = coalesce(
+              p.section_id,
+              (select f.section_id from public.folders f where f.id = p.folder_id)
+            )
+            and s.visibility = 'public'
+          )
+        )
     )
   );
 
@@ -443,19 +475,107 @@ create policy proof_photos_delete_own on storage.objects
 
 
 -- ---------------------------------------------------------------------------
--- Profile look: theme, background, banner and photo (Dec 2026)
+-- Profile look & v5 columns (idempotent for existing databases)
 -- ---------------------------------------------------------------------------
 alter table public.profiles add column if not exists theme text not null default 'warm';
 alter table public.profiles add column if not exists theme_mode text not null default 'light';
 alter table public.profiles add column if not exists background text not null default 'paper';
 alter table public.profiles add column if not exists background_url text;
 alter table public.profiles add column if not exists banner_url text;
-
--- ---------------------------------------------------------------------------
--- Profile links: CV, websites, LinkedIn and other sites (Dec 2026)
--- ---------------------------------------------------------------------------
--- Links live on the profiles row, so the existing row-level policies
--- (profiles_select_own / profiles_update_own, owner-only) already cover
--- them — no policy change. They are public by nature, so the
--- public_profiles view exposes them alongside bio and location.
 alter table public.profiles add column if not exists links jsonb not null default '[]'::jsonb;
+alter table public.profiles add column if not exists weekly_goal int not null default 3;
+alter table public.profiles add column if not exists is_searchable boolean not null default true;
+alter table public.profiles add column if not exists custom_domain text;
+alter table public.profiles add column if not exists github_username text;
+
+-- Folder visibility: private, link-only, or public
+alter table public.folders
+  add column if not exists visibility text not null default 'public';
+alter table public.folders drop constraint if exists folders_visibility_check;
+alter table public.folders
+  add constraint folders_visibility_check check (visibility in ('private', 'link', 'public'));
+
+-- Richer proof fields: skills, reflection prompts, media, before/after, review requests
+alter table public.proofs add column if not exists skills text[] not null default '{}';
+alter table public.proofs add column if not exists what_built text not null default '';
+alter table public.proofs add column if not exists what_went_wrong text not null default '';
+alter table public.proofs add column if not exists what_learned text not null default '';
+alter table public.proofs add column if not exists media_url text;
+alter table public.proofs add column if not exists media_kind text check (media_kind in ('video', 'audio'));
+alter table public.proofs add column if not exists before_after jsonb;
+alter table public.proofs add column if not exists review_requested boolean not null default false;
+alter table public.proofs add column if not exists endorsements jsonb not null default '[]'::jsonb;
+
+-- Allow 'link' visibility on proofs as well
+alter table public.proofs drop constraint if exists proofs_visibility_check;
+alter table public.proofs
+  add constraint proofs_visibility_check check (visibility in ('public', 'link', 'private'));
+
+-- Shareable application links with view counts
+create table if not exists public.share_links (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles (id) on delete cascade,
+  slug text unique not null,
+  label text not null default '',
+  company text not null default '',
+  notice text not null default '',
+  proof_ids uuid[] not null default '{}',
+  views int not null default 0,
+  created_at timestamptz not null default now()
+);
+alter table public.share_links enable row level security;
+grant select on public.share_links to anon, authenticated;
+grant insert, update, delete on public.share_links to authenticated;
+drop policy if exists share_links_select on public.share_links;
+create policy share_links_select on public.share_links for select using (true);
+drop policy if exists share_links_write_own on public.share_links;
+create policy share_links_write_own on public.share_links for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+
+-- Content reports (copied / fake work)
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  proof_id uuid references public.proofs (id) on delete cascade,
+  reporter_id uuid references auth.users (id) on delete set null,
+  reason text not null check (length(btrim(reason)) between 3 and 500),
+  created_at timestamptz not null default now()
+);
+alter table public.reports enable row level security;
+grant insert on public.reports to anon, authenticated;
+drop policy if exists reports_insert_any on public.reports;
+create policy reports_insert_any on public.reports for insert with check (true);
+
+-- In-app feedback
+create table if not exists public.feedback (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users (id) on delete set null,
+  message text not null check (length(btrim(message)) between 2 and 1000),
+  page text not null default '',
+  created_at timestamptz not null default now()
+);
+alter table public.feedback enable row level security;
+grant insert on public.feedback to anon, authenticated;
+drop policy if exists feedback_insert_any on public.feedback;
+create policy feedback_insert_any on public.feedback for insert with check (true);
+
+-- Lightweight product health events (no PII)
+create table if not exists public.analytics_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users (id) on delete set null,
+  event text not null check (length(btrim(event)) between 1 and 80),
+  meta jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+alter table public.analytics_events enable row level security;
+grant insert on public.analytics_events to anon, authenticated;
+drop policy if exists analytics_insert_any on public.analytics_events;
+create policy analytics_insert_any on public.analytics_events for insert with check (true);
+
+-- Recreate public_profiles at the end so all columns are guaranteed to exist
+drop view if exists public.public_profiles;
+create view public.public_profiles
+with (security_invoker = false) as
+  select id, username, name, bio, location, links, avatar_url, banner_url, theme, theme_mode,
+         background, background_url, background_strength, goal_title, goal_progress,
+         weekly_goal, is_searchable, custom_domain, github_username, created_at
+  from public.profiles;
+grant select on public.public_profiles to anon, authenticated;

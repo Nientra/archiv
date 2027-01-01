@@ -64,14 +64,14 @@ export default function SignInPage() {
       <div className="mx-auto mt-6 max-w-[560px] px-4">
         <div className="card p-5">
           <ShieldCheck size={22} style={{ color: "var(--accent)" }} />
-          <h1 className="serif mt-3 text-2xl font-semibold">Sign in to Archiv</h1>
+          <h1 className="serif mt-3 text-2xl font-semibold">Sign in to Archivv</h1>
           <p className="mt-2 text-[12.5px] leading-relaxed" style={{ color: "var(--muted)" }}>
             One field for your username or email, one for your password. Only you can write to your profile.
           </p>
 
           {demo ? (
             <div className="mt-4 rounded-xl px-3 py-3 text-[12px] leading-relaxed" style={{ background: "var(--panel-2)", color: "var(--muted)" }}>
-              This copy of Archiv is running without a Supabase project, so it saves to this browser only. Add
+              This copy of Archivv is running without a Supabase project, so it saves to this browser only. Add
               <span className="mono"> NEXT_PUBLIC_SUPABASE_URL </span> and
               <span className="mono"> NEXT_PUBLIC_SUPABASE_ANON_KEY </span> to switch on real accounts.
               <Link href="/" className="mt-3 block font-semibold" style={{ color: "var(--accent-deep)" }}>
