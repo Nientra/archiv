@@ -18,7 +18,7 @@ import {
 import { compressPhoto } from "@/lib/image";
 import { hostOf, todayIso } from "@/lib/format";
 import { videoEmbedUrl } from "@/lib/video";
-import { PROOF_LAYOUTS, saveProofLayout, type ProofLayout } from "@/lib/proofLayout";
+import { PROOF_LAYOUTS, loadDefaultProofLayout, saveProofLayout, type ProofLayout } from "@/lib/proofLayout";
 import * as store from "@/lib/store";
 import { verifyCertificate, verifyGithub, verifyLeetcode } from "@/lib/verify";
 import type { Folder, Section, Verification } from "@/lib/types";
@@ -101,6 +101,10 @@ export function AddProofForm({
   const [verification, setVerification] = useState<Verification>({ status: "self" });
   const [verifying, setVerifying] = useState(false);
   const [postLayout, setPostLayout] = useState<ProofLayout>("standard");
+
+  useEffect(() => {
+    setPostLayout(loadDefaultProofLayout());
+  }, []);
 
   const [newSectionOpen, setNewSectionOpen] = useState(false);
   const [newSectionName, setNewSectionName] = useState("");
