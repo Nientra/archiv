@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BookOpenText, CalendarDays, ChevronLeft, Compass, Layers, LogIn, LogOut, Moon, Plus, Search, Sun, Trophy, User, Wrench } from "lucide-react";
+import { BookOpenText, CalendarDays, ChevronLeft, Compass, Layers, LogIn, LogOut, Moon, Plus, Search, Settings, Sun, Trophy, User, Wrench } from "lucide-react";
 import { useSession } from "@/lib/useArchiv";
 import { signOut } from "@/lib/supabase";
 import { initials } from "@/lib/format";
@@ -209,6 +209,14 @@ function AvatarLink() {
                 className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-semibold transition hover:bg-[var(--panel-2)]"
               >
                 <CalendarDays size={14} style={{ color: "var(--muted)" }} /> Your numbers
+              </Link>
+              <Link
+                href="/account"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-semibold transition hover:bg-[var(--panel-2)]"
+              >
+                <Settings size={14} style={{ color: "var(--muted)" }} /> Account settings
               </Link>
             </div>
 

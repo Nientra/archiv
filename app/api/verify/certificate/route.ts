@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import dns from "node:dns/promises";
 import net from "node:net";
-import { clientKey, tooManyAttempts } from "@/lib/server";
+import { checkRateLimit, clientKey } from "@/lib/server";
 
 // Checks that a certificate link is live: fetches the URL server-side and
 // returns its page title (or final URL) as the fact. This is a live-link
@@ -123,7 +123,7 @@ async function readCapped(res: Response): Promise<string> {
 }
 
 export async function POST(request: Request) {
-  if (tooManyAttempts(`verify-cert|${clientKey(request)}`)) {
+  if (await checkRateLimit(`verify-cert|${clientKey(request)}`)) {
     return NextResponse.json({ error: "Too many verification checks. Try again shortly." }, { status: 429 });
   }
   let body: { url?: string };

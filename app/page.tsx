@@ -230,7 +230,11 @@ function LandingPage({
         className="flex flex-wrap items-center justify-between gap-3 border-t pt-6 text-[13px]"
         style={{ borderColor: "var(--line)", color: "var(--muted)" }}
       >
-        <span className="font-semibold" style={{ color: "var(--text)" }}>Archivv</span>
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="font-semibold" style={{ color: "var(--text)" }}>Archivv</span>
+          <Link href="/privacy" className="hover:underline">Privacy</Link>
+          <Link href="/terms" className="hover:underline">Terms</Link>
+        </div>
         <span className="inline-flex items-center gap-1.5">
           <Download size={13} /> Export JSON, Markdown, or PDF anytime
         </span>

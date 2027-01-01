@@ -1,4 +1,4 @@
-import { adminClient, anonClient, clientKey, jsonError, tooManyAttempts } from "@/lib/server";
+import { adminClient, anonClient, checkRateLimit, clientKey, jsonError } from "@/lib/server";
 
 /**
  * Send a password-reset link to the account's email. The answer is always the
@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
   const origin = configuredOrigin || new URL(req.url).origin;
 
-  if (tooManyAttempts(`reset|${clientKey(req)}`)) {
+  if (await checkRateLimit(`reset|${clientKey(req)}`)) {
     return jsonError("Too many attempts. Try again in a few minutes.", 429);
   }
   if (!identifier) return jsonError("Type your email or username.", 400);

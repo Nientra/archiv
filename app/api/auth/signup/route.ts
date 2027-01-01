@@ -1,4 +1,4 @@
-import { adminClient, clientKey, jsonError, tooManyAttempts } from "@/lib/server";
+import { adminClient, checkRateLimit, clientKey, jsonError } from "@/lib/server";
 
 export const maxDuration = 30;
 
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   // Supabase auth, so it gets an internal one that is never used to send.
   const byUsername = Boolean(requested) && !email;
 
-  if (tooManyAttempts(`signup|${clientKey(req)}`)) {
+  if (await checkRateLimit(`signup|${clientKey(req)}`)) {
     return jsonError("Too many attempts. Try again in a few minutes.", 429);
   }
   if (!byUsername && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, Eye, Image as ImageIcon, LayoutGrid, Search, ShieldCheck, Sparkles, X } from "lucide-react";
+import { Check, Eye, FileText, Image as ImageIcon, LayoutGrid, Search, ShieldCheck, Sparkles, X } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
 import { buildFeed, FeedCard } from "@/components/FeedCard";
 import { getSeenProofIds, markProofSeen, rankExploreProofs } from "@/lib/rank";
@@ -12,7 +12,7 @@ import * as store from "@/lib/store";
 import type { ExploreProof, PublicPerson } from "@/lib/types";
 
 const PAGE = 24;
-type FilterKind = "all" | "verified" | "photos";
+type FilterKind = "all" | "verified" | "photos" | "text";
 
 export default function ExplorePage() {
   const [people, setPeople] = useState<PublicPerson[]>([]);
@@ -73,13 +73,15 @@ export default function ExplorePage() {
   const counts = useMemo(() => {
     const verified = tabProofs.filter((p) => p.verified).length;
     const withPhoto = tabProofs.filter((p) => Boolean(p.photoUrl)).length;
-    return { all: tabProofs.length, verified, photos: withPhoto };
+    const textOnly = tabProofs.filter((p) => !p.photoUrl).length;
+    return { all: tabProofs.length, verified, photos: withPhoto, text: textOnly };
   }, [tabProofs]);
 
   const filteredProofs = useMemo(() => {
     const base = tabProofs.filter((p) => {
       if (filter === "verified" && !p.verified) return false;
       if (filter === "photos" && !p.photoUrl) return false;
+      if (filter === "text" && Boolean(p.photoUrl)) return false;
       return true;
     });
     return viewMode === "new" ? rankExploreProofs(base, seenIds) : base;
@@ -143,6 +145,7 @@ export default function ExplorePage() {
                 { key: "all" as const, label: "All", count: counts.all, Icon: LayoutGrid, activeBg: "#eff6ff", activeFg: "#1d4ed8", activeBorder: "#bfdbfe" },
                 { key: "verified" as const, label: "Verified", count: counts.verified, Icon: ShieldCheck, activeBg: "#dcfce7", activeFg: "#15803d", activeBorder: "#bbf7d0" },
                 { key: "photos" as const, label: "Photos", count: counts.photos, Icon: ImageIcon, activeBg: "#fef3c7", activeFg: "#b45309", activeBorder: "#fde68a" },
+                { key: "text" as const, label: "Text", count: counts.text, Icon: FileText, activeBg: "#ffedd5", activeFg: "#c2410c", activeBorder: "#fed7aa" },
               ]
             ).map(({ key, label, count, Icon, activeBg, activeFg, activeBorder }) => {
               const active = filter === key;

@@ -2,9 +2,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * Service-role client. This module is imported only from route handlers, so the
- * key never reaches the browser bundle. It is used for the two things the client
- * must not do itself: turning a username into an email address, and creating an
- * account with a chosen username.
+ * key never reaches the browser bundle. It is used for server-only operations:
+ * resolving usernames, account creation/deletion, and durable rate limiting.
  */
 export function adminClient(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -34,8 +33,8 @@ type Bucket = { count: number; resetAt: number };
 const buckets = new Map<string, Bucket>();
 
 /**
- * Small in-memory limiter. It is per instance, which is enough to blunt scripted
- * guessing; the real backstop is Supabase's own auth rate limits.
+ * Fast in-memory fallback limiter used when Supabase service-role credentials
+ * or the 007_rate_limits migration are not yet available.
  */
 export function tooManyAttempts(key: string): boolean {
   const now = Date.now();
@@ -49,6 +48,32 @@ export function tooManyAttempts(key: string): boolean {
     for (const [k, b] of buckets) if (b.resetAt <= now) buckets.delete(k);
   }
   return bucket.count > MAX_ATTEMPTS;
+}
+
+/**
+ * Durable cross-instance rate limiter backed by Supabase RPC `check_rate_limit`
+ * (migration 007_rate_limits.sql). Gracefully falls back to in-memory limiting
+ * if the RPC or service-role key is not configured yet.
+ */
+export async function checkRateLimit(
+  key: string,
+  max = MAX_ATTEMPTS,
+  windowSeconds = Math.floor(WINDOW_MS / 1000),
+): Promise<boolean> {
+  const admin = adminClient();
+  if (admin) {
+    try {
+      const { data, error } = await admin.rpc("check_rate_limit", {
+        p_key: key,
+        p_max: max,
+        p_window_seconds: windowSeconds,
+      });
+      if (!error && typeof data === "boolean") return data;
+    } catch {
+      /* fall through to in-memory fallback */
+    }
+  }
+  return tooManyAttempts(key);
 }
 
 export function clientKey(req: Request): string {

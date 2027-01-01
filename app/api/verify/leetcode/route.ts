@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { clientKey, tooManyAttempts } from "@/lib/server";
+import { checkRateLimit, clientKey } from "@/lib/server";
 
 // Fetches a public LeetCode profile's solved count. Public data only.
 // LeetCode has no stable public REST API, so this uses the same GraphQL
@@ -28,7 +28,7 @@ interface LeetResponse {
 }
 
 export async function POST(request: Request) {
-  if (tooManyAttempts(`verify-lc|${clientKey(request)}`)) {
+  if (await checkRateLimit(`verify-lc|${clientKey(request)}`)) {
     return NextResponse.json({ error: "Too many verification checks. Try again shortly." }, { status: 429 });
   }
   let body: { username?: string };

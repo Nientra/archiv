@@ -95,28 +95,36 @@ export function FeedCard({
         </div>
       ) : (
         <div
-          className="flex aspect-[16/9] w-full items-end p-5"
+          className="flex min-h-[168px] w-full flex-col justify-between gap-3 p-5"
           style={{ background: cover.bg, color: cover.fg }}
         >
-          <span className="line-clamp-3 text-[21px] font-bold leading-[1.18] tracking-[-0.025em]">
+          <span className="line-clamp-3 text-[20px] font-bold leading-[1.2] tracking-[-0.025em]">
             {proof.title}
           </span>
-        </div>
-      )}
-
-      <div className="flex flex-1 flex-col gap-2.5 p-4">
-        <div className="min-w-0">
-          {showPhoto && (
-            <h3 className="line-clamp-2 text-[15.5px] font-semibold leading-snug tracking-tight group-hover:underline">
-              {proof.title}
-            </h3>
-          )}
           {proof.description && (
-            <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed" style={{ color: "var(--muted)" }}>
+            <p
+              className="line-clamp-4 text-[13.5px] font-medium leading-[1.55]"
+              style={{ opacity: 0.85 }}
+            >
               {proof.description}
             </p>
           )}
         </div>
+      )}
+
+      <div className="flex flex-1 flex-col gap-2.5 p-4">
+        {showPhoto && (
+          <div className="min-w-0">
+            <h3 className="line-clamp-2 text-[15.5px] font-semibold leading-snug tracking-tight group-hover:underline">
+              {proof.title}
+            </h3>
+            {proof.description && (
+              <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed" style={{ color: "var(--muted)" }}>
+                {proof.description}
+              </p>
+            )}
+          </div>
+        )}
 
         <div
           className="mt-auto flex items-center justify-between gap-2 pt-3 text-[12px]"

@@ -1,4 +1,4 @@
-import { adminClient, anonClient, clientKey, jsonError, tooManyAttempts } from "@/lib/server";
+import { adminClient, anonClient, checkRateLimit, clientKey, jsonError } from "@/lib/server";
 
 /**
  * Password sign-in. The field takes either an email address or a username.
@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   const wrong = () => jsonError("Wrong username or password.", 401);
 
   if (!identifier || !password) return wrong();
-  if (tooManyAttempts(`${clientKey(req)}|${identifier.toLowerCase()}`)) {
+  if (await checkRateLimit(`${clientKey(req)}|${identifier.toLowerCase()}`)) {
     return jsonError("Too many attempts. Try again in a few minutes.", 429);
   }
 
