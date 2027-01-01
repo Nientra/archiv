@@ -3,53 +3,54 @@
 @tailwind utilities;
 
 /* ---------------------------------------------------------------- tokens */
+/* Bright, crisp, playful palette inspired by Notion, Bento.me & Linear Light. */
 :root {
-  --bg: #f6f7fb;
+  --bg: #f6f7f9;
   --panel: #ffffff;
-  --panel-2: #f1f3f9;
-  --text: #0f172a;
-  --text-soft: #334155;
-  --muted: #64748b;
-  --muted-2: #94a3b8;
-  --line: #e2e8f0;
-  --line-2: #cbd5e1;
-  --accent: #4f46e5;
-  --accent-deep: #4338ca;
-  --peach: #eef2ff;
-  --sage: #10b981;
-  --sage-bg: #ecfdf5;
-  --sage-line: #a7f3d0;
-  --sage-ink: #047857;
-  --chrome: rgba(255, 255, 255, 0.82);
-  --chrome-text: #0f172a;
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+  --panel-2: #f1f3f6;
+  --text: #111827;
+  --text-soft: #374151;
+  --muted: #6b7280;
+  --muted-2: #9ca3af;
+  --line: #e5e7eb;
+  --line-2: #d1d5db;
+  --accent: #2563eb;
+  --accent-deep: #1d4ed8;
+  --peach: #eff6ff;
+  --sage: #16a34a;
+  --sage-bg: #dcfce7;
+  --sage-line: #bbf7d0;
+  --sage-ink: #15803d;
+  --chrome: rgba(255, 255, 255, 0.92);
+  --chrome-text: #111827;
+  --shadow-card: 0 1px 3px rgba(17, 24, 39, 0.04), 0 6px 18px -10px rgba(17, 24, 39, 0.08);
   --on-accent: #ffffff;
-  --shadow-warm: 0 8px 20px -8px rgba(79, 70, 229, 0.55);
+  --shadow-warm: 0 4px 12px -4px rgba(37, 99, 235, 0.45);
 }
 
-/* Full modern dark mode (Obsidian Studio) */
+/* Clean slate dark mode with crisp cobalt, mint & amber accents */
 .dark {
-  --bg: #090b10;
-  --panel: #111520;
-  --panel-2: #171c2b;
-  --text: #f1f5f9;
-  --text-soft: #cbd5e1;
-  --muted: #94a3b8;
-  --muted-2: #64748b;
-  --line: #1e2536;
-  --line-2: #2c354c;
-  --accent: #6366f1;
-  --accent-deep: #818cf8;
-  --peach: rgba(99, 102, 241, 0.14);
-  --sage: #10b981;
-  --sage-bg: rgba(16, 185, 129, 0.12);
-  --sage-line: rgba(16, 185, 129, 0.28);
-  --sage-ink: #34d399;
-  --chrome: rgba(13, 17, 26, 0.82);
-  --chrome-text: #f1f5f9;
-  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 14px 34px -18px rgba(0, 0, 0, 0.75);
+  --bg: #111318;
+  --panel: #191c24;
+  --panel-2: #222631;
+  --text: #f3f4f6;
+  --text-soft: #d1d5db;
+  --muted: #9ca3af;
+  --muted-2: #6b7280;
+  --line: #282d3a;
+  --line-2: #363d4e;
+  --accent: #3b82f6;
+  --accent-deep: #60a5fa;
+  --peach: rgba(59, 130, 246, 0.14);
+  --sage: #22c55e;
+  --sage-bg: rgba(34, 197, 94, 0.14);
+  --sage-line: rgba(34, 197, 94, 0.28);
+  --sage-ink: #4ade80;
+  --chrome: rgba(17, 19, 24, 0.92);
+  --chrome-text: #f3f4f6;
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.35);
   --on-accent: #ffffff;
-  --shadow-warm: 0 10px 24px -10px rgba(99, 102, 241, 0.65);
+  --shadow-warm: 0 4px 14px -4px rgba(59, 130, 246, 0.45);
 }
 
 /* The warm paper surface the profile and proof pages render on. The palette
@@ -74,21 +75,13 @@ body {
 }
 
 .paper {
-  background:
-    radial-gradient(900px 420px at 85% -8%, rgba(99, 102, 241, 0.14), transparent 62%),
-    radial-gradient(760px 380px at -10% 12%, rgba(16, 185, 129, 0.10), transparent 58%),
-    radial-gradient(700px 420px at 50% 108%, rgba(56, 189, 248, 0.10), transparent 62%),
-    var(--bg);
+  background: var(--bg);
   color: var(--text);
   min-height: 100%;
 }
 
 html.dark .paper {
-  background:
-    radial-gradient(900px 440px at 85% -10%, rgba(99, 102, 241, 0.22), transparent 60%),
-    radial-gradient(760px 400px at -8% 15%, rgba(16, 185, 129, 0.13), transparent 58%),
-    radial-gradient(760px 440px at 50% 110%, rgba(56, 189, 248, 0.10), transparent 62%),
-    var(--bg);
+  background: var(--bg);
 }
 
 .serif {
@@ -265,14 +258,13 @@ html.dark .paper {
   box-shadow: none;
 }
 .btn.fill {
-  border: none;
+  border: 1px solid var(--accent);
   color: var(--on-accent);
-  background: linear-gradient(120deg, #4f46e5, #6366f1 55%, #7c3aed);
-  box-shadow: var(--shadow-warm);
+  background: var(--accent);
+  box-shadow: none;
 }
 .btn.fill:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 12px 24px -8px rgba(79, 70, 229, 0.65);
+  opacity: 0.88;
 }
 .btn.small {
   height: 34px;
@@ -310,9 +302,10 @@ html.dark .paper {
 }
 
 .avatar-ring {
-  padding: 2.5px;
+  padding: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, #4f46e5, #8b5cf6 52%, #06b6d4);
+  background: transparent;
+  border: 1px solid var(--line-2);
   display: inline-flex;
   flex: 0 0 auto;
 }
@@ -327,13 +320,13 @@ html.dark .paper {
   justify-content: center;
   font-family: var(--font-sans, "Plus Jakarta Sans", sans-serif);
   font-size: 22px;
-  font-weight: 700;
-  color: var(--accent);
+  font-weight: 600;
+  color: var(--text);
   object-fit: cover;
 }
 
 .progress {
-  height: 6px;
+  height: 5px;
   border-radius: 999px;
   background: var(--panel-2);
   overflow: hidden;
@@ -343,7 +336,7 @@ html.dark .paper {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #4f46e5, #7c3aed 60%, #06b6d4);
+  background: #2563eb;
 }
 
 /* ------------------------------------------------------------------ chrome */
@@ -368,15 +361,15 @@ html.dark .paper {
   color: inherit;
 }
 .brand .mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #2563eb;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #ffffff;
-  box-shadow: 0 6px 16px -6px rgba(79, 70, 229, 0.65);
+  box-shadow: 0 3px 10px -3px rgba(37, 99, 235, 0.55);
 }
 .brand .word {
   font-family: var(--font-sans, "Plus Jakarta Sans", sans-serif);
@@ -496,11 +489,11 @@ html.dark .paper {
 /* Four presets, each with a light and a dark palette. The warm paper default
    is the first one, so a profile that never picks a theme looks unchanged. */
 [data-theme="warm"] {
-  --bg: #f6f7fb; --panel: #ffffff; --panel-2: #f1f3f9;
-  --text: #0f172a; --text-soft: #334155; --muted: #64748b; --muted-2: #94a3b8;
-  --line: #e2e8f0; --line-2: #cbd5e1;
-  --accent: #4f46e5; --accent-deep: #4338ca; --peach: #eef2ff;
-  --sage: #10b981; --sage-bg: #ecfdf5; --sage-line: #a7f3d0; --sage-ink: #047857;
+  --bg: #f6f7f9; --panel: #ffffff; --panel-2: #f1f3f6;
+  --text: #111827; --text-soft: #374151; --muted: #6b7280; --muted-2: #9ca3af;
+  --line: #e5e7eb; --line-2: #d1d5db;
+  --accent: #2563eb; --accent-deep: #1d4ed8; --peach: #eff6ff;
+  --sage: #16a34a; --sage-bg: #dcfce7; --sage-line: #bbf7d0; --sage-ink: #15803d;
 }
 [data-theme="slate"] {
   --bg: #f4f6fa; --panel: #ffffff; --panel-2: #eef2f8;
@@ -675,19 +668,19 @@ html.dark .paper {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 15px;
+  padding: 7px 14px;
   margin-left: 6px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
-  color: #ffffff;
-  background: linear-gradient(120deg, #4f46e5, #6366f1 55%, #7c3aed);
-  box-shadow: var(--shadow-warm);
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: none;
   text-decoration: none;
   white-space: nowrap;
 }
 .desktop-nav-cta:hover {
-  transform: translateY(-1px);
+  opacity: 0.88;
 }
 
 
@@ -706,13 +699,13 @@ html.dark .paper {
 /* Bottom bar: Explore · raised add · Days */
 .tab-add {
   display: flex; align-items: center; justify-content: center;
-  width: 52px; height: 52px; flex: 0 0 auto;
-  margin-top: -20px;
+  width: 50px; height: 50px; flex: 0 0 auto;
+  margin-top: -18px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #4f46e5, #6366f1 55%, #7c3aed);
-  color: #ffffff;
-  border: 4px solid var(--bg);
-  box-shadow: 0 12px 24px -10px rgba(79, 70, 229, 0.75);
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 3px solid var(--bg);
+  box-shadow: none;
   text-decoration: none;
 }
 .tab-add { color: var(--on-accent); }
@@ -1535,6 +1528,87 @@ button:disabled, .btn:disabled, a[aria-disabled="true"] {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+/* ------------------------------------------------------- hover micro-interactions */
+/* Subtle, tactile Notion/Linear-style motion — fast, smooth, and disabled for
+   anyone with prefers-reduced-motion enabled. */
+.card,
+.feed-card {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms ease;
+}
+.card:hover,
+.feed-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-2);
+  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.06), 0 14px 28px -14px rgba(17, 24, 39, 0.14);
+}
+html.dark .card:hover,
+html.dark .feed-card:hover {
+  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.6);
+}
+
+.btn,
+.desktop-nav-cta,
+.desktop-nav-link,
+.chip,
+.topbar-icon,
+.topbar-avatar,
+.brand .mark {
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+.btn:hover:not(:disabled),
+.desktop-nav-cta:hover {
+  transform: translateY(-1px);
+}
+.btn.fill:hover:not(:disabled),
+.desktop-nav-cta:hover {
+  box-shadow: 0 8px 18px -6px rgba(37, 99, 235, 0.55);
+}
+.chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--line-2);
+}
+.topbar-icon:hover,
+.topbar-avatar:hover,
+.brand:hover .mark {
+  transform: scale(1.06);
+}
+
+.card:active,
+.feed-card:active {
+  transform: translateY(0) scale(0.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .feed-card,
+  .btn,
+  .desktop-nav-cta,
+  .desktop-nav-link,
+  .chip,
+  .topbar-icon,
+  .topbar-avatar,
+  .brand .mark {
+    transition: none;
+  }
+  .card:hover,
+  .feed-card:hover,
+  .btn:hover:not(:disabled),
+  .desktop-nav-cta:hover,
+  .chip:hover,
+  .topbar-icon:hover,
+  .topbar-avatar:hover,
+  .brand:hover .mark {
+    transform: none;
+  }
 }
 
 /* ------------------------------------------------------- dark mode contrast

@@ -702,66 +702,50 @@ export function AddProofForm({
       </div>
       </form>
 
-      {/* Live Preview Panel (Desktop sticky card) */}
-      <aside className="hidden space-y-3 lg:sticky lg:top-20 lg:block">
-        <p className="mono text-[10px] uppercase tracking-[0.16em]" style={{ color: "var(--muted)" }}>
-          Live preview
+      {/* Live Preview Panel (Desktop sticky card — quiet paper style) */}
+      <aside className="hidden space-y-2.5 lg:sticky lg:top-20 lg:block">
+        <p className="text-[12px] font-medium" style={{ color: "var(--muted)" }}>
+          Preview
         </p>
         <div
-          className="overflow-hidden rounded-[22px] border shadow-lg"
+          className="overflow-hidden rounded-xl border"
           style={{ borderColor: "var(--line)", background: "var(--panel)" }}
         >
           <div
-            className="relative aspect-[16/10] w-full overflow-hidden"
+            className="relative aspect-[16/10] w-full overflow-hidden border-b"
             style={{
-              background:
-                photos[0] || videoEmbed
-                  ? "#0f172a"
-                  : "radial-gradient(360px 180px at 85% 15%, rgba(99,102,241,0.42), transparent 65%), radial-gradient(320px 180px at 10% 90%, rgba(16,185,129,0.28), transparent 60%), linear-gradient(135deg, #0f172a, #1e1b4b)",
+              borderColor: "var(--line)",
+              background: "var(--panel-2)",
             }}
           >
             {photos[0] ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photos[0].dataUrl} alt="" className="h-full w-full object-cover" />
             ) : (
-              <div className="flex h-full w-full flex-col justify-end p-5">
-                <span
-                  className="line-clamp-2 text-[22px] leading-tight text-white/95"
-                  style={{ fontFamily: "var(--font-editorial, Georgia, serif)" }}
-                >
-                  {title.trim() || "Your proof title appears here"}
+              <div className="flex h-full w-full items-end p-5">
+                <span className="line-clamp-3 text-[20px] font-semibold leading-[1.2] tracking-[-0.02em]" style={{ color: "var(--text)" }}>
+                  {title.trim() || "Title appears here"}
                 </span>
               </div>
             )}
-            <span
-              className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold backdrop-blur-md"
-              style={{
-                background: verification.status === "verified" ? "rgba(16,185,129,0.9)" : "rgba(15,23,42,0.62)",
-                color: "#fff",
-              }}
-            >
-              {verification.status === "verified" ? <ShieldCheck size={11} /> : <Lock size={10} />}
-              {verification.status === "verified"
-                ? `Verified · ${verification.label}`
-                : visibility === "public"
-                  ? "Self-attested"
-                  : "Private draft"}
-            </span>
           </div>
 
-          <div className="space-y-2.5 p-4">
-            <h3 className="line-clamp-2 text-[16px] font-bold leading-snug">
-              {title.trim() || "Untitled proof"}
-            </h3>
+          <div className="space-y-2 p-4">
+            {photos[0] && (
+              <h3 className="line-clamp-2 text-[15.5px] font-semibold leading-snug">
+                {title.trim() || "Untitled proof"}
+              </h3>
+            )}
             {description.trim() && (
-              <p className="line-clamp-2 text-[12.5px]" style={{ color: "var(--muted)" }}>
+              <p className="line-clamp-2 text-[13px]" style={{ color: "var(--muted)" }}>
                 {description.trim()}
               </p>
             )}
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {activeSectionTitle && <span className="chip neutral">{activeSectionTitle}</span>}
-              {activeFolderName && <span className="chip">{activeFolderName}</span>}
-              {videoEmbed && <span className="chip sage">{videoEmbed.label}</span>}
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-[11.5px]" style={{ color: "var(--muted)" }}>
+              <span>{verification.status === "verified" ? `Verified · ${verification.label}` : visibility === "public" ? "Self-attested" : "Private draft"}</span>
+              {activeSectionTitle && <span>· {activeSectionTitle}</span>}
+              {activeFolderName && <span>· {activeFolderName}</span>}
+              {videoEmbed && <span>· {videoEmbed.label}</span>}
             </div>
           </div>
         </div>
