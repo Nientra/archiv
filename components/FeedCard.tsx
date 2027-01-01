@@ -60,7 +60,15 @@ function softCoverFor(seed: string) {
   return SOFT_COVERS[Math.abs(hash) % SOFT_COVERS.length];
 }
 
-export function FeedCard({ item, avatar }: { item: FeedItem; avatar?: string | null }) {
+export function FeedCard({
+  item,
+  avatar,
+  onOpen,
+}: {
+  item: FeedItem;
+  avatar?: string | null;
+  onOpen?: () => void;
+}) {
   const { proof, repeats } = item;
   const [broken, setBroken] = useState(false);
   const [faceBroken, setFaceBroken] = useState(false);
@@ -69,18 +77,8 @@ export function FeedCard({ item, avatar }: { item: FeedItem; avatar?: string | n
   const who = proof.ownerName || `@${proof.ownerUsername}`;
   const cover = softCoverFor(proof.id + proof.title);
 
-  return (
-    <Link
-      href={`/p/${proof.id}`}
-      className="group flex h-full flex-col overflow-hidden rounded-3xl border transition duration-200 hover:-translate-y-1 hover:shadow-lg"
-      style={{
-        borderColor: "var(--line)",
-        background: "var(--panel)",
-        boxShadow: "var(--shadow-card)",
-        textDecoration: "none",
-        color: "inherit",
-      }}
-    >
+  const inner = (
+    <>
       {showPhoto ? (
         <div
           className="relative aspect-[16/10] w-full overflow-hidden border-b"
@@ -161,6 +159,30 @@ export function FeedCard({ item, avatar }: { item: FeedItem; avatar?: string | n
           )}
         </div>
       </div>
+    </>
+  );
+
+  const className =
+    "group flex h-full w-full flex-col overflow-hidden rounded-3xl border text-left transition duration-200 hover:-translate-y-1 hover:shadow-lg";
+  const style = {
+    borderColor: "var(--line)",
+    background: "var(--panel)",
+    boxShadow: "var(--shadow-card)",
+    textDecoration: "none",
+    color: "inherit",
+  } as const;
+
+  if (onOpen) {
+    return (
+      <button type="button" onClick={onOpen} className={className} style={style}>
+        {inner}
+      </button>
+    );
+  }
+
+  return (
+    <Link href={`/p/${proof.id}`} className={className} style={style}>
+      {inner}
     </Link>
   );
 }
