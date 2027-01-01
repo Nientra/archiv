@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BookOpenText, CalendarDays, ChevronLeft, Compass, LogIn, Moon, Plus, Search, Sun } from "lucide-react";
+import { BookOpenText, CalendarDays, ChevronLeft, Compass, Layers, LogIn, LogOut, Moon, Plus, Search, Sun, Trophy, User, Wrench } from "lucide-react";
 import { useSession } from "@/lib/useArchiv";
+import { signOut } from "@/lib/supabase";
 import { initials } from "@/lib/format";
 
 /**
@@ -89,6 +90,16 @@ function AvatarLink() {
   const session = useSession();
   const avatar = useOwnerAvatar(session.userId);
   const [broken, setBroken] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   // Signed out, the header offers the way in instead of wearing someone's face.
   if (session.ready && !session.userId) {
@@ -100,18 +111,122 @@ function AvatarLink() {
     );
   }
 
-  // The avatar is the profile's front door. The root is the home page now, so
-  // it points at /u/<handle> and falls back to Explore when no handle is known.
-  const href = avatar?.username ? `/u/${avatar.username}` : "/explore";
+  const profileHref = avatar?.username ? `/u/${avatar.username}` : "/explore";
+
+  async function handleSignOut() {
+    setOpen(false);
+    try {
+      await signOut();
+    } catch {
+      /* proceed to clear local cache */
+    }
+    forgetOwnerAvatar();
+    window.location.href = "/";
+  }
+
   return (
-    <Link href={href} className="topbar-avatar" aria-label="Your profile" title="Your profile">
-      {avatar?.url && !broken ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={avatar.url} alt="" onError={() => setBroken(true)} />
-      ) : (
-        <span>{initials(avatar?.name || "You")}</span>
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="topbar-avatar"
+        aria-label="Account menu"
+        aria-expanded={open}
+        title="Account menu"
+      >
+        {avatar?.url && !broken ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={avatar.url} alt="" onError={() => setBroken(true)} />
+        ) : (
+          <span>{initials(avatar?.name || "You")}</span>
+        )}
+      </button>
+
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div
+            role="menu"
+            className="card absolute right-0 top-10 z-50 w-56 overflow-hidden p-1.5 shadow-xl"
+            style={{ background: "var(--panel)", borderColor: "var(--line)" }}
+          >
+            <div className="border-b px-3 py-2" style={{ borderColor: "var(--line)" }}>
+              <p className="truncate text-[13px] font-semibold leading-tight">
+                {avatar?.name || "Your account"}
+              </p>
+              {avatar?.username && (
+                <p className="mono truncate text-[10px]" style={{ color: "var(--muted)" }}>
+                  @{avatar.username}
+                </p>
+              )}
+            </div>
+
+            <div className="py-1">
+              <Link
+                href={profileHref}
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-semibold transition hover:bg-[var(--panel-2)]"
+              >
+                <User size={14} style={{ color: "var(--muted)" }} /> View profile
+              </Link>
+              <Link
+                href="/add"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-semibold transition hover:bg-[var(--panel-2)]"
+              >
+                <Plus size={14} style={{ color: "var(--muted)" }} /> Add a proof
+              </Link>
+              <Link
+                href="/manage"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-semibold transition hover:bg-[var(--panel-2)]"
+              >
+                <Layers size={14} style={{ color: "var(--muted)" }} /> Manage proofs
+              </Link>
+              <Link
+                href="/tools"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-semibold transition hover:bg-[var(--panel-2)]"
+              >
+                <Wrench size={14} style={{ color: "var(--muted)" }} /> Tools &amp; Export
+              </Link>
+              <Link
+                href="/challenges"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-semibold transition hover:bg-[var(--panel-2)]"
+              >
+                <Trophy size={14} style={{ color: "var(--muted)" }} /> 30-Day Proof Log
+              </Link>
+              <Link
+                href="/days"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-semibold transition hover:bg-[var(--panel-2)]"
+              >
+                <CalendarDays size={14} style={{ color: "var(--muted)" }} /> Your numbers
+              </Link>
+            </div>
+
+            <div className="border-t pt-1" style={{ borderColor: "var(--line)" }}>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleSignOut()}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12.5px] font-semibold transition hover:bg-[var(--panel-2)]"
+                style={{ color: "#e11d48" }}
+              >
+                <LogOut size={14} /> Sign out
+              </button>
+            </div>
+          </div>
+        </>
       )}
-    </Link>
+    </div>
   );
 }
 

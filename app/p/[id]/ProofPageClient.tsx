@@ -243,133 +243,141 @@ export function ProofPageClient({
         }
       />
 
-      <div className="mx-auto max-w-[960px] px-4 pb-24 pt-4">
+      <div className="mx-auto max-w-[1160px] px-4 pb-24 pt-5">
         {note && (
-          <p className="mono mb-2 truncate text-[10px]" style={{ color: "var(--muted-2)" }}>
+          <p className="mono mb-3 truncate text-[10px]" style={{ color: "var(--muted-2)" }}>
             {note}
           </p>
         )}
 
-        {/* Author row */}
-        <div className="flex items-center gap-2.5">
-          {profile.avatarUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={profile.avatarUrl} alt={profile.name} className="h-9 w-9 shrink-0 rounded-full object-cover" />
-          ) : (
-            <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold"
-              style={{ background: "var(--peach)", color: "var(--accent-deep)" }}
-            >
-              {(profile.name || "A").trim().charAt(0).toUpperCase()}
-            </span>
-          )}
-          <span className="min-w-0">
-            <span className="block truncate text-[13px] font-semibold leading-tight">{profile.name}</span>
-            <span className="mono block truncate text-[10px] leading-tight" style={{ color: "var(--muted-2)" }}>
-              @{profile.username} · {formatDateLabel(proof.date)}
-            </span>
-          </span>
-          {proof.visibility === "private" && (
-            <span className="chip ml-auto">
-              <Lock size={10} /> Private
-            </span>
-          )}
-        </div>
+        <div className="grid gap-6 lg:grid-cols-[1.35fr_0.95fr] lg:items-start">
+          {/* LEFT COLUMN: media showcase (sticky on PC) */}
+          <div className="space-y-3 lg:sticky lg:top-20">
+            {/* Author row */}
+            <div className="flex items-center gap-2.5">
+              {profile.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={profile.avatarUrl} alt={profile.name} className="h-9 w-9 shrink-0 rounded-full object-cover" />
+              ) : (
+                <span
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold"
+                  style={{ background: "var(--peach)", color: "var(--accent-deep)" }}
+                >
+                  {(profile.name || "A").trim().charAt(0).toUpperCase()}
+                </span>
+              )}
+              <span className="min-w-0">
+                <span className="block truncate text-[13.5px] font-semibold leading-tight">{profile.name}</span>
+                <span className="mono block truncate text-[10px] leading-tight" style={{ color: "var(--muted-2)" }}>
+                  @{profile.username} · {formatDateLabel(proof.date)}
+                </span>
+              </span>
+              {proof.visibility === "private" && (
+                <span className="chip ml-auto">
+                  <Lock size={10} /> Private
+                </span>
+              )}
+            </div>
 
-        {/* Photo carousel */}
-        <div className="mt-3 overflow-hidden rounded-2xl">
-          {photos.length > 0 ? (
-            <>
-              <div
-                className="scroll-row"
-                style={{ display: "flex", overflowX: "auto", scrollSnapType: "x mandatory" }}
-                onScroll={(e) => {
-                  const el = e.currentTarget;
-                  if (el.clientWidth > 0) setPhotoIndex(Math.round(el.scrollLeft / el.clientWidth));
-                }}
-              >
-                {photos.map((src, index) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    key={`${src}-${index}`}
-                    src={src}
-                    alt={`${proof.title} ${index + 1}`}
-                    className="w-full flex-none object-cover"
-                    style={{ maxHeight: 460, scrollSnapAlign: "start" }}
-                    loading="lazy"
-                  />
-                ))}
-              </div>
-              {photos.length > 1 && (
-                <div className="mt-2 flex justify-center gap-1.5">
-                  {photos.map((_, index) => (
-                    <span
-                      key={`dot-${index}`}
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: 999,
-                        background: index === photoIndex ? "var(--accent)" : "var(--line-2)",
-                      }}
-                    />
-                  ))}
+            {/* Photo carousel */}
+            <div className="overflow-hidden rounded-3xl border" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
+              {photos.length > 0 ? (
+                <>
+                  <div
+                    className="scroll-row"
+                    style={{ display: "flex", overflowX: "auto", scrollSnapType: "x mandatory" }}
+                    onScroll={(e) => {
+                      const el = e.currentTarget;
+                      if (el.clientWidth > 0) setPhotoIndex(Math.round(el.scrollLeft / el.clientWidth));
+                    }}
+                  >
+                    {photos.map((src, index) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        key={`${src}-${index}`}
+                        src={src}
+                        alt={`${proof.title} ${index + 1}`}
+                        className="w-full flex-none object-cover"
+                        style={{ maxHeight: 540, scrollSnapAlign: "start" }}
+                        loading="lazy"
+                      />
+                    ))}
+                  </div>
+                  {photos.length > 1 && (
+                    <div className="flex justify-center gap-1.5 py-2.5">
+                      {photos.map((_, index) => (
+                        <span
+                          key={`dot-${index}`}
+                          style={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: 999,
+                            background: index === photoIndex ? "var(--accent)" : "var(--line-2)",
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div
+                  className="flex items-center justify-center"
+                  style={{ height: 260, background: "var(--panel-2)" }}
+                >
+                  <span className="mono text-[10px] uppercase tracking-[0.18em]" style={{ color: "var(--muted)" }}>
+                    {folder?.name ?? "proof"}
+                  </span>
                 </div>
               )}
-            </>
-          ) : (
-            <div
-              className="flex items-center justify-center rounded-2xl border"
-              style={{ height: 150, borderColor: "var(--line)", background: "var(--panel-2)" }}
-            >
-              <span className="mono text-[10px] uppercase tracking-[0.18em]" style={{ color: "var(--muted)" }}>
-                {folder?.name ?? "proof"}
-              </span>
             </div>
-          )}
-        </div>
 
-        {/* Actions */}
-        <div className="mt-3 flex items-center gap-4">
-          <button type="button" aria-label={liked ? "Unlike" : "Like"} onClick={() => void react("like")} className="flex items-center gap-1.5">
-            <Heart size={18} style={{ color: liked ? "#e11d48" : "var(--muted)", fill: liked ? "#e11d48" : "none" }} />
-            <span className="mono text-[10px]" style={{ color: "var(--muted-2)" }}>
-              {likes > 0 ? likes : ""} {liked ? "liked" : "like"}
-            </span>
-          </button>
-          <button
-            type="button"
-            aria-label="Report fake or copied work"
-            onClick={() => setReportOpen((v) => !v)}
-            className="flex items-center gap-1.5"
-            style={{ color: "var(--muted)" }}
-            title="Report fake or copied work"
-          >
-            <Flag size={16} />
-          </button>
-          <button type="button" aria-label={saved ? "Remove from saved" : "Save"} onClick={() => void react("save")} className="ml-auto flex items-center gap-1.5">
-            <Bookmark size={18} style={{ color: saved ? "var(--accent)" : "var(--muted)", fill: saved ? "var(--accent)" : "none" }} />
-            <span className="mono text-[10px]" style={{ color: "var(--muted-2)" }}>
-              {saves > 0 ? saves : ""} {saved ? "saved" : "save"}
-            </span>
-          </button>
-        </div>
+            {/* Actions bar */}
+            <div className="flex items-center gap-4 px-1">
+              <button type="button" aria-label={liked ? "Unlike" : "Like"} onClick={() => void react("like")} className="flex items-center gap-1.5">
+                <Heart size={18} style={{ color: liked ? "#e11d48" : "var(--muted)", fill: liked ? "#e11d48" : "none" }} />
+                <span className="mono text-[11px]" style={{ color: "var(--muted-2)" }}>
+                  {likes > 0 ? likes : ""} {liked ? "liked" : "like"}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-label="Report fake or copied work"
+                onClick={() => setReportOpen((v) => !v)}
+                className="flex items-center gap-1.5"
+                style={{ color: "var(--muted)" }}
+                title="Report fake or copied work"
+              >
+                <Flag size={16} />
+              </button>
+              <button type="button" aria-label={saved ? "Remove from saved" : "Save"} onClick={() => void react("save")} className="ml-auto flex items-center gap-1.5">
+                <Bookmark size={18} style={{ color: saved ? "var(--accent)" : "var(--muted)", fill: saved ? "var(--accent)" : "none" }} />
+                <span className="mono text-[11px]" style={{ color: "var(--muted-2)" }}>
+                  {saves > 0 ? saves : ""} {saved ? "saved" : "save"}
+                </span>
+              </button>
+            </div>
+          </div>
 
-        <h1 className="serif mt-3 text-[26px] font-semibold leading-[1.2]">{proof.title}</h1>
-        {proof.description && (
-          <p className="mt-2 text-[14px] leading-relaxed" style={{ color: "var(--text-soft)" }}>
-            {proof.description}
-          </p>
-        )}
+          {/* RIGHT COLUMN: details card */}
+          <div className="card space-y-4 p-5 lg:p-6">
+            <div>
+              <h1 className="serif text-[24px] font-bold leading-[1.2] lg:text-[28px]">{proof.title}</h1>
+              {proof.description && (
+                <p className="mt-2.5 text-[14px] leading-relaxed" style={{ color: "var(--text-soft)" }}>
+                  {proof.description}
+                </p>
+              )}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {folder && <span className="chip">{folder.name}</span>}
-          {proof.pinned && (
-            <span className="chip sage">
-              <Pin size={10} /> Pinned
-            </span>
-          )}
-          <VerificationBadge verification={proof.verification} showInfo />
-        </div>
+              <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                {folder && <span className="chip">{folder.name}</span>}
+                {proof.pinned && (
+                  <span className="chip sage">
+                    <Pin size={10} /> Pinned
+                  </span>
+                )}
+                <VerificationBadge verification={proof.verification} showInfo />
+              </div>
+            </div>
 
         {/* Reflection prompts */}
         {(proof.whatBuilt || proof.whatWentWrong || proof.whatLearned) && (
@@ -772,9 +780,11 @@ export function ProofPageClient({
           </p>
         )}
 
-        <p className="mono mt-5 text-center text-[10px]" style={{ color: "var(--muted-2)" }}>
+        <p className="mono mt-2 text-center text-[10px]" style={{ color: "var(--muted-2)" }}>
           <Check size={10} className="inline" /> archivv/p/{proof.id.slice(0, 8)}
         </p>
+          </div>
+        </div>
       </div>
     </>
   );

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Compass, Image as ImageIcon, Plus, Search, ShieldCheck, Sparkles, X } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
 import { buildFeed, FeedCard } from "@/components/FeedCard";
+import { ExploreReelsViewer } from "@/components/ExploreReelsViewer";
 import { initials } from "@/lib/format";
 import * as store from "@/lib/store";
 import type { ExploreProof, PublicPerson } from "@/lib/types";
@@ -21,6 +22,7 @@ export default function ExplorePage() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterKind>("all");
+  const [reelIndex, setReelIndex] = useState<number | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -308,10 +310,30 @@ export default function ExplorePage() {
           ) : (
             <>
               <div className="feed">
-                {feed.map((item) => (
-                  <FeedCard key={item.proof.id} item={item} avatar={faces.get(item.proof.ownerUsername)} />
+                {feed.map((item, idx) => (
+                  <div
+                    key={item.proof.id}
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      // Intercept card navigation on /explore to launch the vertical Reels viewer
+                      if ((e.target as HTMLElement).closest("a")) {
+                        e.preventDefault();
+                        setReelIndex(idx);
+                      }
+                    }}
+                  >
+                    <FeedCard item={item} avatar={faces.get(item.proof.ownerUsername)} />
+                  </div>
                 ))}
               </div>
+              {reelIndex !== null && (
+                <ExploreReelsViewer
+                  proofs={filteredProofs}
+                  avatars={faces}
+                  startIndex={reelIndex}
+                  onClose={() => setReelIndex(null)}
+                />
+              )}
               {proofs.length >= limit && (
                 <button
                   type="button"
