@@ -1658,3 +1658,80 @@ html.dark .badge.self {
   border-color: var(--line-2);
   color: var(--muted);
 }
+
+/* ==================================================== review fixes (2 Jan)
+   Additive only: the phone layout and the warm look stay as they are. */
+
+/* Desktop: the profile's sections share the width in two columns instead of
+   stacking as one narrow strip with the rest of the page empty. */
+.profile-sections { display: flex; flex-direction: column; gap: 20px; }
+.profile-sections > section:first-child {
+  border-top: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  padding-top: 18px;
+}
+@media (min-width: 1024px) {
+  .profile-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 26px;
+    align-items: start;
+  }
+  .profile-sections > section {
+    min-width: 0;
+    border-top: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+    padding-top: 14px;
+  }
+}
+
+/* The white pill behind a heading, a count or "See all" carries its own ink.
+   In dark mode the chrome ink is near-white, so white on white made every
+   section heading invisible. */
+.profile-page[data-has-bg="true"] {
+  --pill-bg: #ffffff;
+  --pill-ink: #1f2430;
+}
+html.dark .profile-page[data-has-bg="true"] {
+  --pill-bg: color-mix(in srgb, var(--panel) 92%, transparent);
+  --pill-ink: var(--text);
+}
+.profile-page[data-has-bg="true"] .row-head h2,
+.profile-page[data-has-bg="true"] .row-head .count,
+.profile-page[data-has-bg="true"] .row-head .head-link,
+.profile-page[data-has-bg="true"] .profile-bio,
+.profile-page[data-has-bg="true"] .add-section-btn {
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+}
+
+.profile-bio { color: var(--text-soft); }
+.add-section-btn { border-color: #dfc5a6; color: var(--muted); }
+
+/* A filled button on a photo profile keeps its accent surface in dark mode.
+   The generic dark panel rule had painted it dark while the label stayed the
+   accent's ink, so "Sign in to follow" vanished into the navy. */
+html.dark .profile-page[data-has-bg="true"] .btn.fill {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Phone: the three profile buttons hold one line each instead of breaking a
+   label over three lines. */
+.action-row .btn { white-space: nowrap; }
+@media (max-width: 560px) {
+  .action-row .btn { flex: 1 1 148px; font-size: 12.5px; padding: 0 12px; }
+}
+
+/* Back arrow next to the wordmark, so every page wears the same brand. */
+.topbar-back {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; flex: 0 0 auto;
+  border-radius: 999px; border: 1px solid var(--line-2);
+  color: var(--muted); background: var(--panel);
+  text-decoration: none;
+}
+
+/* Five tabs on a phone, so Tools and Challenges are reachable without the
+   desktop bar. */
+.tabbar { padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
+.tab { flex: 1 1 0; min-width: 0; font-size: 9px; }
