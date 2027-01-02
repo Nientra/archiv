@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Folder as FolderIcon, Loader2, Plus, Search } from "lucide-react";
 import { TopBar, ThemeToggle } from "@/components/Chrome";
@@ -12,7 +12,24 @@ import { useBundle, useSession } from "@/lib/useArchiv";
 
 export default function SkillsPage() {
   const session = useSession();
-  const { bundle, loading, refresh } = useBundle(null, session.userId, session.ready && Boolean(session.userId));
+  // A profile links here with ?u=<username>, so a visitor sees that person's
+  // public skills instead of their own empty list.
+  const [owner, setOwner] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const raw = new URLSearchParams(window.location.search).get("u");
+      setOwner(raw ? raw.toLowerCase() : null);
+    } catch {
+      setOwner(null);
+    }
+  }, []);
+  const { bundle, loading, refresh } = useBundle(
+    owner,
+    session.userId,
+    owner ? true : session.ready && Boolean(session.userId),
+  );
+  const isOwner = Boolean(bundle && session.userId && bundle.profile.id === session.userId);
+  const folderHref = (id: string) => (owner ? `/folders/${id}?u=${owner}` : `/folders/${id}`);
   const [query, setQuery] = useState("");
   const [sheet, setSheet] = useState(false);
   const [error, setError] = useState("");
@@ -40,9 +57,11 @@ export default function SkillsPage() {
         right={
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <button type="button" className="ghost flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11.5px] font-semibold" style={{ borderColor: "var(--line-2)", color: "var(--text)" }} onClick={() => setSheet(true)}>
-              <Plus size={12} style={{ color: "var(--accent)" }} /> New folder
-            </button>
+            {isOwner && (
+              <button type="button" className="ghost flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11.5px] font-semibold" style={{ borderColor: "var(--line-2)", color: "var(--text)" }} onClick={() => setSheet(true)}>
+                <Plus size={12} style={{ color: "var(--accent)" }} /> New folder
+              </button>
+            )}
           </div>
         }
       />
@@ -50,6 +69,7 @@ export default function SkillsPage() {
       <div className="px-4 pt-4">
         <h1 className="serif text-[27px] font-semibold leading-tight">Skills</h1>
         <p className="mt-1 text-[11.5px]" style={{ color: "var(--muted)" }}>
+          {owner && bundle ? `${bundle.profile.name || `@${owner}`} · ` : ""}
           {rows.length} folders · {totalProofs} proofs ·{" "}
           <b style={{ color: "var(--sage-ink)" }}>{totalVerified} verified</b>
         </p>
@@ -75,7 +95,7 @@ export default function SkillsPage() {
             <p className="mt-1 text-[11.5px]" style={{ color: "var(--muted)" }}>
               {rows.length === 0 ? "A folder is one thing you are learning." : "Try another word."}
             </p>
-            {rows.length === 0 && (
+            {rows.length === 0 && isOwner && (
               <button type="button" className="btn fill mt-4" onClick={() => setSheet(true)}>
                 <Plus size={14} /> New folder
               </button>
@@ -86,7 +106,7 @@ export default function SkillsPage() {
             {filtered.map((row, index) => (
               <Link
                 key={row.folder.id}
-                href={`/folders/${row.folder.id}`}
+                href={folderHref(row.folder.id)}
                 className="flex items-center gap-3 px-3 py-3"
                 style={{ borderTop: index === 0 ? "none" : "1px solid #f7ebdb" }}
               >
