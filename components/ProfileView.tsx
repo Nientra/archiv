@@ -592,7 +592,7 @@ export function ProfileView({
             </div>
 
             {profile.bio && (
-              <p className="profile-bio mt-3 text-[12.5px] leading-[1.55]" style={{ color: "var(--text-soft)" }}>
+              <p className="profile-bio mt-3 text-[12.5px] leading-[1.55]">
                 {profile.bio}
               </p>
             )}
@@ -740,6 +740,7 @@ export function ProfileView({
         )}
 
         {/* --------------------------------------------------------- pinned */}
+        <div className="profile-sections">
         {pinned.length > 0 && (
           <section>
             <div className="row-head">
@@ -771,7 +772,7 @@ export function ProfileView({
                 {plural(skillFolders.length, "folder")}
                 {skillCards.length > 0 ? ` · ${plural(skillCards.length, "skill")}` : ""}
               </span>
-              <Link href="/skills" className="head-link">
+              <Link href={`/skills?u=${profile.username}`} className="head-link">
                 See all <ChevronRight size={11} />
               </Link>
               {isOwner && (
@@ -789,7 +790,7 @@ export function ProfileView({
                 folder={folder}
                 proofs={byFolder.get(folder.id)?.proofs ?? 0}
                 verified={byFolder.get(folder.id)?.verified ?? 0}
-                href={`/folders/${folder.id}`}
+                href={`/folders/${folder.id}?u=${profile.username}`}
               />
             ))}
             {skillCards.map((card) => (
@@ -872,7 +873,7 @@ export function ProfileView({
                     folder={folder}
                     proofs={byFolder.get(folder.id)?.proofs ?? 0}
                     verified={byFolder.get(folder.id)?.verified ?? 0}
-                    href={`/folders/${folder.id}`}
+                    href={`/folders/${folder.id}?u=${profile.username}`}
                   />
                 ))}
                 {sectionCards.map((card) => (
@@ -887,6 +888,7 @@ export function ProfileView({
             </section>
           );
         })}
+        </div>
 
         {isOwner && (
           <div className="px-4 pt-1">
@@ -894,7 +896,6 @@ export function ProfileView({
               type="button"
               onClick={() => setSheet({ kind: "section" })}
               className="add-section-btn flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed py-3 text-[12px] font-medium"
-              style={{ borderColor: "#dfc5a6", color: "var(--muted)" }}
             >
               <Plus size={14} style={{ color: "var(--accent)" }} />
               {sections.length === 0 ? "Add your first section" : "Add section"}
