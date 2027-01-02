@@ -253,19 +253,22 @@ export function TopBar({
   return (
     <header className="topbar">
       <div className="flex min-w-0 items-center gap-2">
-        {back ? (
-          <Link href={back} className="flex items-center gap-1 text-[13px] font-medium" style={{ color: "var(--muted)" }}>
-            <ChevronLeft size={16} />
-            <span className="truncate">{title ?? "Back"}</span>
-          </Link>
-        ) : (
-          <Link href="/" className="brand">
-            <span className="mark">
-              <BookOpenText size={16} />
-            </span>
-            <span className="word">Archivv</span>
+        {back && (
+          <Link
+            href={back}
+            className="topbar-back"
+            aria-label={title ? `Back to ${title}` : "Back"}
+            title={title ?? "Back"}
+          >
+            <ChevronLeft size={17} />
           </Link>
         )}
+        <Link href="/" className="brand">
+          <span className="mark">
+            <BookOpenText size={16} />
+          </span>
+          <span className="word">Archivv</span>
+        </Link>
       </div>
 
       <nav className="desktop-nav" aria-label="Primary">
@@ -317,8 +320,16 @@ export function TabBar() {
         <Compass size={18} strokeWidth={on("/explore") ? 2.1 : 1.7} />
         Explore
       </Link>
+      <Link href="/tools" className={`tab ${on("/tools") ? "on" : ""}`}>
+        <Wrench size={18} strokeWidth={on("/tools") ? 2.1 : 1.7} />
+        Tools
+      </Link>
       <Link href="/add" className="tab-add" aria-label="Add a proof" title="Add a proof">
         <Plus size={26} strokeWidth={2.4} />
+      </Link>
+      <Link href="/challenges" className={`tab ${on("/challenges") ? "on" : ""}`}>
+        <Trophy size={18} strokeWidth={on("/challenges") ? 2.1 : 1.7} />
+        Challenges
       </Link>
       <Link href="/days" className={`tab ${on("/days") ? "on" : ""}`}>
         <CalendarDays size={18} strokeWidth={on("/days") ? 2.1 : 1.7} />
