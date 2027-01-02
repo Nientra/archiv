@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, Loader2, Plus, Search, Trash2 } from "lucide-react";
@@ -20,11 +20,23 @@ export default function FolderPage() {
   const params = useParams<{ id: string }>();
   const folderId = params.id ?? "";
   const session = useSession();
+  // A profile links here with ?u=<username>, so a folder opens from the
+  // owner's public bundle instead of the visitor's own empty one.
+  const [owner, setOwner] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const raw = new URLSearchParams(window.location.search).get("u");
+      setOwner(raw ? raw.toLowerCase() : null);
+    } catch {
+      setOwner(null);
+    }
+  }, []);
   const { bundle, loading, refresh } = useBundle(
-    null,
+    owner,
     session.userId,
-    session.ready && Boolean(session.userId),
+    owner ? true : session.ready && Boolean(session.userId),
   );
+  const skillsHref = owner ? `/skills?u=${owner}` : "/skills";
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("newest");
   const [sheet, setSheet] = useState(false);
@@ -89,7 +101,7 @@ export default function FolderPage() {
   if (loading && !bundle) {
     return (
       <>
-        <TopBar back="/skills" title="Folder" right={<ThemeToggle />} />
+        <TopBar back={skillsHref} title="Folder" right={<ThemeToggle />} />
         <div className="flex justify-center py-16">
           <Loader2 className="animate-spin" size={20} style={{ color: "var(--muted)" }} />
         </div>
@@ -100,10 +112,10 @@ export default function FolderPage() {
   if (!folder) {
     return (
       <>
-        <TopBar back="/skills" title="Folder" right={<ThemeToggle />} />
+        <TopBar back={skillsHref} title="Folder" right={<ThemeToggle />} />
         <div className="mx-4 mt-10 text-center">
           <p className="serif text-2xl font-semibold">Folder not found</p>
-          <Link href="/skills" className="btn mt-4">
+          <Link href={skillsHref} className="btn mt-4">
             All skills
           </Link>
         </div>
@@ -113,7 +125,7 @@ export default function FolderPage() {
 
   return (
     <>
-      <TopBar back={trail.length > 1 ? `/folders/${trail[trail.length - 2].id}` : "/skills"} title="Folder" right={<ThemeToggle />} />
+      <TopBar back={trail.length > 1 ? `/folders/${trail[trail.length - 2].id}${owner ? `?u=${owner}` : ""}` : skillsHref} title="Folder" right={<ThemeToggle />} />
       <div className="px-4 pt-4">
         <nav className="mono flex flex-wrap items-center gap-1 text-[10px]" style={{ color: "var(--muted)" }} aria-label="Breadcrumb">
           <Link href={bundle ? `/u/${bundle.profile.username}` : "/"} style={{ color: "var(--muted)" }}>
@@ -125,7 +137,7 @@ export default function FolderPage() {
               {index === trail.length - 1 ? (
                 <span style={{ color: "var(--text)" }}>{step.name}</span>
               ) : (
-                <Link href={`/folders/${step.id}`} style={{ color: "var(--muted)" }}>
+                <Link href={`/folders/${step.id}${owner ? `?u=${owner}` : ""}`} style={{ color: "var(--muted)" }}>
                   {step.name}
                 </Link>
               )}
@@ -231,7 +243,7 @@ export default function FolderPage() {
                     (p) => p.folderId === child.id && p.verification.status === "verified",
                   ).length ?? 0
                 }
-                href={`/folders/${child.id}`}
+                href={`/folders/${child.id}${owner ? `?u=${owner}` : ""}`}
               />
             ))}
             {isOwner && <AddChip label="Folder" height={136} onClick={() => setSheet(true)} />}
