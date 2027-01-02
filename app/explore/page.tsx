@@ -88,6 +88,9 @@ export default function ExplorePage() {
   }, [tabProofs, filter, viewMode, seenIds]);
 
   const feed = useMemo(() => buildFeed(filteredProofs), [filteredProofs]);
+  // First paint has no proofs yet: the counts show a placeholder instead of a
+  // confident "0", and the feed shows its skeleton until the data lands.
+  const firstLoad = loading && proofs.length === 0;
   const faces = useMemo(() => {
     const map = new Map<string, string | null>();
     people.forEach((p) => map.set(p.username, p.avatarUrl));
@@ -170,7 +173,7 @@ export default function ExplorePage() {
                       color: active ? activeFg : "var(--muted-2)",
                     }}
                   >
-                    {count}
+                    {firstLoad ? "…" : count}
                   </span>
                 </button>
               );
@@ -225,7 +228,7 @@ export default function ExplorePage() {
                       color: active ? "var(--text-soft)" : "var(--muted-2)",
                     }}
                   >
-                    {count}
+                    {firstLoad ? "…" : count}
                   </span>
                 </button>
               );
@@ -277,6 +280,11 @@ export default function ExplorePage() {
 
         {/* Feed */}
         <section>
+          {firstLoad && (
+            <p className="mb-3 text-[12.5px]" style={{ color: "var(--muted)" }} role="status">
+              Loading public proofs…
+            </p>
+          )}
           {loading && feed.length === 0 ? (
             <div className="feed">
               <div className="skeleton skeleton-card tall" />
